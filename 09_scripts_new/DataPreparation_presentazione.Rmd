@@ -1,0 +1,397 @@
+---
+title: "Costruzione e Documentazione del Dataset Panel sulla Fecondità in Europa (2010–2023)"
+author: "Alessandro La Gamba"
+date: "`r Sys.Date()`"
+output:
+  pdf_document:
+    toc: true
+    number_sections: true
+    keep_tex: true
+  html_document:
+    toc: true
+    toc_float: true
+    number_sections: true
+header-includes:
+  - \usepackage{booktabs}
+  - \usepackage{longtable}
+  - \usepackage{array}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE
+)
+```
+
+# Perimetro dell'Analisi e Fonti Open Data
+
+Questo documento descrive la pipeline riproducibile utilizzata per costruire la base dati empirica destinata all'analisi delle determinanti socio-economiche, demografiche e istituzionali della fecondità in Europa.
+
+* **Perimetro geografico ($N = 29$):** Tutti i 27 Stati membri dell'Unione Europea (`AT`, `BE`, `BG`, `CY`, `CZ`, `DE`, `DK`, `EE`, `EL`, `ES`, `FI`, `FR`, `HR`, `HU`, `IE`, `IT`, `LT`, `LU`, `LV`, `MT`, `NL`, `PL`, `PT`, `RO`, `SE`, `SI`, `SK`) integrati da Norvegia (`NO`) e Svizzera (`CH`), garantendo una copertura istituzionale omogenea dei principali regimi di welfare europei.
+* **Orizzonte temporale ($T = 14$):** Serie annuali consolidate dal **2010 al 2023** ($29 \times 14 = 406$ osservazioni complessive). L'anno 2024 è escluso dal dataset master perché numerose serie nazionali risultano ancora provvisorie o incomplete.
+* **Fonte e Licenza:** Tutti gli indicatori elementari provengono dalle API ufficiali di **Eurostat** (licenza **Creative Commons Attribution 4.0 International - CC BY 4.0**), estratti programmaticamente tramite il pacchetto R `eurostat`.
+
+# Descrizione Analitica delle Variabili
+
+A valle della rassegna della letteratura e dei controlli di copertura statistica sull'intero panel $29 \times 14$, la base dati definitiva integra **27 variabili** (25 estratte direttamente da Eurostat e 2 derivate algebricamente), articolate in cinque blocchi analitici.
+
+## Blocco 1: Demografia, Parity e Struttura Familiare
+
+* **`tfr_tot` — Tasso di Fecondità Totale (TFT):** Numero medio di figli per donna in età feconda (15–49 anni) calcolato secondo i tassi specifici di fecondità dell'anno osservato (*Eurostat: `demo_find`, `TOTFERRT`*). Rappresenta la variabile dipendente aggregata principale.
+* **`quota_primo_figlio` e `quota_secondo_figlio` — Incidenza dei nati per ordine di nascita:** Quota percentuale dei nati vivi di primo ordine (`LBIRTHR1PC`) e di secondo ordine (`LBIRTHR2PC`) sul totale dei nati vivi nell'anno (*Eurostat: `demo_find`*). Permettono di scomporre la dinamica aggregata della natalità tra transizione alla genitorialità e progressione al secondo figlio.
+* **`tfr_1` e `tfr_2` — Tassi di Fecondità specifici per Parity (variabili derivate):** Calcolati algebricamente come:
+  $$\text{TFR}_1 = \text{TFR}_{\text{tot}} \times \frac{\text{Quota Primo Figlio}}{100}, \qquad \text{TFR}_2 = \text{TFR}_{\text{tot}} \times \frac{\text{Quota Secondo Figlio}}{100}$$
+  Consentono di verificare empiricamente se i vincoli economici (precarietà, costo dell'abitazione, servizi per l'infanzia) agiscono in modo asimmetrico sulla decisione di avere il primo figlio rispetto al secondo.
+* **`eta_primo_figlio` — Età media della madre al primo parto:** Età media espressa in anni delle donne alla nascita del primo figlio (*Eurostat: `demo_find`, `AGEMOTH1`*). Cattura l'effetto di rinvio (*postponement* o *tempo effect*) che comprime meccanicamente i tassi congiunturali di fecondità.
+* **`tasso_divorzi` — Tasso grezzo di divorzialità:** Numero di divorzi ogni 1.000 abitanti nell'anno (*Eurostat: `demo_ndivind`, `GDIVRT`*). Misura l'instabilità coniugale e la fragilità dei vincoli familiari, che incidono in particolare sulla progressione verso ordini di nascita successivi al primo.
+* **`indice_dipendenza_anziani` — Indice di dipendenza strutturale degli anziani:** Rapporto percentuale tra la popolazione di età pari o superiore a 65 anni e la popolazione in età attiva (15–64 anni) (*Eurostat: `demo_pjanind`, `OLDDEP1`*). Misura la pressione demografica sul bilancio pubblico e l'eventuale competizione tra spesa pensionistica/sanitaria e politiche familiari, oltre al potenziale supporto intergenerazionale (*grandparenting*).
+* **`saldo_migratorio_tasso` — Tasso grezzo di migratorietà netta:** Differenza tra immigrati ed emigrati nell'anno rapportata alla popolazione media (per 1.000 abitanti) (*Eurostat: `demo_gind`, `CNMIGRATRT`*). Controlla per gli effetti compositivi dovuti ai flussi migratori in ingresso o in uscita di popolazione in età riproduttiva.
+* **`densita_popolazione` — Densità abitativa:** Numero medio di abitanti per chilometro quadrato (*Eurostat: `demo_r_d3dens`, `PER_KM2`*). Cattura il grado di urbanizzazione e congestione spaziale, associato a costi abitativi più elevati e fecondità più contenuta.
+
+## Blocco 2: Reddito, Disuguaglianza e Condizioni Abitative
+
+* **`gini` — Coefficiente di concentrazione di Gini:** Misura sintetica della disuguaglianza nella distribuzione del reddito disponibile equivalente su scala 0–100 (0 = perfetta equità, 100 = massima concentrazione) (*Eurostat: `ilc_di12`, `age = TOTAL`*). Valuta se una maggiore polarizzazione economica riduce la fecondità delle fasce medie e basse.
+* **`reddito_mediano_pps` — Reddito disponibile equivalente mediano in PPS:** Mediana del reddito disponibile delle famiglie corretto per la composizione del nucleo ed espresso in Standard di Potere d'Acquisto (*Purchasing Power Standards*), così da eliminare i differenziali di livello dei prezzi tra Paesi (*Eurostat: `ilc_di03`, `MED_E`, `PPS`*). Misura il benessere economico reale della famiglia mediana.
+* **`housing_overburden` — Tasso di sovraccarico dei costi abitativi:** Percentuale della popolazione che vive in famiglie in cui il costo totale dell'abitazione (al netto dei sussidi) supera il 40% del reddito disponibile equivalente (*Eurostat: `ilc_lvho07a`, `TOTAL`, `PC`*). Rappresenta un indicatore diretto di stress finanziario legato alla casa.
+* **`quota_affitto` — Incidenza delle famiglie in affitto:** Percentuale della popolazione residente in abitazioni detenute in locazione anziché in proprietà (*Eurostat: `ilc_lvho02`, `RENT`, `PC`*). Riflette la struttura del mercato immobiliare e la minore stabilità residenziale delle giovani coppie nei Paesi con scarso accesso alla proprietà.
+* **`sovraffollamento_abitativo` — Tasso di sovraffollamento:** Percentuale della popolazione che vive in un'abitazione priva di un numero minimo di stanze adeguato alla dimensione e composizione del nucleo familiare (*Eurostat: `ilc_lvho05a`, `TOTAL`, `PC`*). Misura il vincolo fisico di spazio, spesso determinante nella rinuncia al secondo figlio.
+
+## Blocco 3: Dinamica dei Prezzi e Shock Inflazionistici
+
+* **`inflazione_hicp` — Inflazione annua generale (HICP):** Tasso di variazione medio annuo dell'Indice Armonizzato dei Prezzi al Consumo (*Eurostat: `prc_hicp_aind`, `CP00`, `RCH_A_AVG`*). Cattura l'erosione del potere d'acquisto reale e l'incertezza macroeconomica, particolarmente rilevante nello shock inflazionistico 2021–2023.
+* **`inflazione_affitti` — Inflazione annua dei canoni di locazione:** Tasso di variazione medio annuo della componente HICP relativa agli affitti effettivi per l'abitazione principale (*Eurostat: `prc_hicp_aind`, `CP041`, `RCH_A_AVG`*). Isola la dinamica specifica dei costi di accesso all'abitazione per i giovani nuclei familiari rispetto all'inflazione generale.
+
+## Blocco 4: Mercato del Lavoro, Precarietà e Struttura Settoriale
+
+* **`disocc_femm` — Tasso di disoccupazione femminile (25–74 anni):** Percentuale di donne disoccupate sul totale della forza lavoro femminile adulta (*Eurostat: `une_rt_a`, `sex = F`, `age = Y25-74`, `PC_ACT`*). Misura l'esclusione involontaria dal mercato del lavoro e l'incertezza reddituale femminile.
+* **`disocc_giovanile` — Tasso di disoccupazione giovanile (15–29 anni):** Percentuale di disoccupati nella fascia 15–29 anni sulla forza lavoro giovanile (*Eurostat: `une_rt_a`, `sex = T`, `age = Y15-29`, `PC_ACT`*). Coglie le difficoltà di ingresso nel mercato del lavoro che ritardano l'autonomia abitativa e la formazione di nuove famiglie.
+* **`occupazione_femm_25_49` — Tasso di occupazione femminile in età feconda:** Percentuale di donne occupate nella fascia centrale 25–49 anni (*Eurostat: `lfsa_ergan`, `sex = F`, `age = Y25-49`, `PC`*). Permette di testare il cambio di segno storico tra occupazione femminile e fecondità in funzione della disponibilità di servizi di conciliazione.
+* **`contratti_termine_giovani` — Incidenza del lavoro temporaneo tra i giovani:** Percentuale di lavoratori dipendenti di età 15–29 anni con contratto a tempo determinato (*Eurostat: `lfsa_etpgan`, `sex = T`, `age = Y15-29`, `PC`*). Misura direttamente l'instabilità contrattuale e la precarietà lavorativa nell'età di formazione della coppia.
+* **`gender_pay_gap` — Divario retributivo di genere non aggiustato:** Differenza percentuale tra la retribuzione oraria lorda media degli uomini e quella delle donne nell'economia (settori B–S esclusa la pubblica amministrazione) (*Eurostat: `earn_gr_gpgr2`, `B-S_X_O`, `PC`*). Riflette l'asimmetria economica intra-familiare e il costo opportunità della maternità.
+* **`occupati_hightech_pct` — Occupazione nei settori ad alta tecnologia:** Quota percentuale degli occupati nei settori manifatturieri e dei servizi ad alta intensità tecnologica (*Eurostat: `htec_emp_nat2`, `HTC`, `PC_EMP`*). Proxy della modernizzazione strutturale del sistema produttivo e della domanda di lavoro qualificato.
+
+## Blocco 5: Capitale Umano e Politiche di Welfare
+
+* **`istruzione_terz_f` — Istruzione terziaria femminile (25–34 anni):** Percentuale di donne tra 25 e 34 anni che hanno completato un percorso universitario o equivalente (livelli ISCED 5–8) (*Eurostat: `edat_lfse_03`, `sex = F`, `age = Y25-34`, `ED5-8`*). La fascia 25–34 anni garantisce il completamento effettivo del ciclo di studi evitando troncamenti a sinistra e si allinea sincronicamente alla finestra centrale della prima maternità.
+* **`asili_nido_0_2` — Copertura dei servizi educativi formali per la prima infanzia (0–2 anni):** Percentuale di bambini sotto i 3 anni inseriti in servizi educativi formali (somma delle fasce orarie 1–29 ore e $\ge 30$ ore settimanali) (*Eurostat: `ilc_caindformal`, `Y_LT3`, `H1-29 + H_GE30`*). Indicatore chiave delle politiche di conciliazione famiglia-lavoro (*defamilizzazione*).
+* **`spesa_famiglia_pil` — Spesa pubblica per famiglia e figli (% PIL):** Spesa delle Amministrazioni Pubbliche (`S13`) destinata alla funzione "Famiglia e figli" (`GF1004` nella classificazione COFOG) espressa in percentuale del PIL (*Eurostat: `gov_10a_exp`, `GF1004`, `PC_GDP`*). Misura lo sforzo fiscale relativo dedicato al sostegno della genitorialità.
+* **`spesa_famiglia_pps_hab` — Spesa sociale pro capite per famiglia e figli (PPS):** Prestazioni sociali (`SPB` secondo metodologia ESSPROS) destinate alla funzione famiglia/figli espresse per abitante in Standard di Potere d'Acquisto (*Eurostat: `spr_exp_ffa`, `SPB`, `PPS_HAB`*). Affianca l'indicatore in % del PIL eliminando le distorsioni meccaniche dovute alle fluttuazioni cicliche del denominatore (come la contrazione del PIL nel 2020).
+
+# Criteri di Esclusione delle Variabili Candidate e Selezione Finale
+
+A partire dall'elenco delle determinanti teoriche individuate nella rassegna della letteratura, ogni potenziale indicatore Eurostat è stato sottoposto a un **filtro rigoroso di qualità e copertura panel** prima della fase di imputazione. Sono state applicate due soglie conservative di esclusione:
+
+1. **Soglia massima di valori mancanti grezzi pari al 15% ($< 61$ celle mancanti su 406).**
+2. **Assenza totale di intere serie nazionali mancanti:** nessuna variabile deve richiedere l'imputazione dell'intera traiettoria storica di un Paese.
+
+In base a tali criteri, quattro indicatori candidati presenti nella rassegna bibliografica sono stati formalmente esclusi dal dataset master:
+
+* **Variazione annua dell'indice dei prezzi delle abitazioni (`prezzi_case_var`, tabella `prc_hpi_a`):** Pur presentando solo il 6,16% di valori mancanti (25 osservazioni), tali lacune riguardano interamente la **Grecia (`EL`)**, che non trasmette l'indice armonizzato HPI a Eurostat. L'inclusione avrebbe costretto `missForest` a ricostruire integralmente un'intera economia nazionale; la dimensione abitativa resta comunque presidiata da `inflazione_affitti`, `housing_overburden`, `quota_affitto` e `sovraffollamento_abitativo`.
+* **Tasso di deprivazione materiale e sociale severa (`deprivazione_materiale`, tabella `ilc_mdsd11`):** Presenta **146 valori mancanti (35,96%)** a causa della rottura di serie intervenuta con la revisione degli indicatori Europa 2030 (assenza sistematica delle osservazioni precedenti al 2015 in numerosi Stati membri).
+* **Quota di donne in età feconda (`quota_donne_15_49`) e quota di nati fuori dal matrimonio (`nati_fuori_matrimonio`):** Risultano non disponibili (100% NA) nelle serie aggregate SDMX per il perimetro completo dei 29 Paesi nel periodo 2010–2023.
+
+# Sintesi Tabellare dei Metadati Eurostat
+
+```{r dizionario-variabili, echo=FALSE}
+library(knitr)
+
+dizionario <- data.frame(
+  Variabile = c(
+    "tfr_tot", "quota_primo_figlio", "quota_secondo_figlio", "tfr_1", "tfr_2",
+    "eta_primo_figlio", "tasso_divorzi", "indice_dipendenza_anziani", "saldo_migratorio_tasso", "densita_popolazione",
+    "gini", "reddito_mediano_pps", "housing_overburden", "quota_affitto", "sovraffollamento_abitativo",
+    "inflazione_hicp", "inflazione_affitti", "disocc_femm", "disocc_giovanile", "occupazione_femm_25_49",
+    "contratti_termine_giovani", "gender_pay_gap", "occupati_hightech_pct", "istruzione_terz_f",
+    "asili_nido_0_2", "spesa_famiglia_pil", "spesa_famiglia_pps_hab"
+  ),
+  Dominio = c(
+    "Demografia", "Demografia", "Demografia", "Demografia", "Demografia",
+    "Demografia", "Demografia", "Demografia", "Demografia", "Demografia",
+    "Reddito", "Reddito", "Abitazione", "Abitazione", "Abitazione",
+    "Prezzi", "Prezzi", "Lavoro", "Lavoro", "Lavoro",
+    "Lavoro", "Lavoro", "Lavoro", "Capitale Umano",
+    "Welfare", "Welfare", "Welfare"
+  ),
+  Tabella = c(
+    "demo_find", "demo_find", "demo_find", "Derivata", "Derivata",
+    "demo_find", "demo_ndivind", "demo_pjanind", "demo_gind", "demo_r_d3dens",
+    "ilc_di12", "ilc_di03", "ilc_lvho07a", "ilc_lvho02", "ilc_lvho05a",
+    "prc_hicp_aind", "prc_hicp_aind", "une_rt_a", "une_rt_a", "lfsa_ergan",
+    "lfsa_etpgan", "earn_gr_gpgr2", "htec_emp_nat2", "edat_lfse_03",
+    "ilc_caindformal", "gov_10a_exp", "spr_exp_ffa"
+  ),
+  Filtro_SDMX = c(
+    "TOTFERRT", "LBIRTHR1PC", "LBIRTHR2PC", "tfr_tot * pct_1", "tfr_tot * pct_2",
+    "AGEMOTH1", "GDIVRT", "OLDDEP1", "CNMIGRATRT", "PER_KM2",
+    "age=TOTAL", "MED_E, PPS", "TOTAL, PC", "RENT, PC", "TOTAL, PC",
+    "CP00, RCH_A_AVG", "CP041, RCH_A_AVG", "F, Y25-74", "T, Y15-29", "F, Y25-49",
+    "T, Y15-29, PC", "B-S_X_O, PC", "HTC, PC_EMP", "F, Y25-34, ED5-8",
+    "Y_LT3, H1-29+GE30", "GF1004, S13, PC_GDP", "SPB, PPS_HAB"
+  )
+)
+
+kable(
+  dizionario,
+  booktabs = TRUE,
+  longtable = TRUE,
+  caption = "Riepilogo dei codici tabella e filtri SDMX Eurostat delle 27 variabili definitive"
+)
+```
+
+# Pipeline di Estrazione, Pulizia e Imputazione a Due Stadi
+
+Per ottenere un dataset bilanciato a **zero valori mancanti (`0 NA`)** senza introdurre distorsioni artificiali nelle serie storiche, la procedura adotta un approccio conservativo in tre fasi:
+
+1. **Filtro automatico di qualità:** Scarta le variabili candidate che superano il 15% di valori mancanti o presentano almeno un Paese interamente mancante.
+2. **Stadio 1 — Interpolazione lineare intra-Paese vincolata (`zoo::na.approx`):** Colma esclusivamente i singoli buchi interni isolati di durata massima pari a 2 anni (`maxgap = 2`) delimitati da osservazioni reali prima e dopo (`rule = 1`), evitando qualsiasi estrapolazione lineare sulle estremità della serie.
+3. **Stadio 2 — Imputazione multivariata non parametrica (`missForest`):** Le poche celle residue ai bordi vengono stimate tramite Random Forest iterativa sfruttando simultaneamente la struttura cross-sectional di tutte le variabili osservate e gli effetti fissi di Paese e anno.
+
+```{r pipeline-dati}
+library(eurostat)
+library(dplyr)
+library(purrr)
+library(zoo)
+library(missForest)
+library(knitr)
+
+# 1. Perimetro definitivo: 29 Paesi (UE-27 + NO + CH) x 14 anni consolidati (2010-2023)
+paesi_29 <- c(
+  "AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "EL", "ES", "FI", "FR",
+  "HR", "HU", "IE", "IT", "LT", "LU", "LV", "MT", "NL", "PL", "PT", "RO",
+  "SE", "SI", "SK",
+  "NO", "CH"
+)
+
+anni_panel <- 2010:2023
+
+griglia_base <- expand.grid(
+  geo = paesi_29,
+  year = anni_panel,
+  stringsAsFactors = FALSE
+) %>% arrange(geo, year)
+
+estrai_eurostat <- function(code, filtri, nome_valore) {
+  tryCatch({
+    df <- get_eurostat(code, time_format = "num", cache = FALSE)
+    
+    for (col in names(filtri)) {
+      if (col %in% names(df)) {
+        val_filtro <- filtri[[col]]
+        df <- df[df[[col]] %in% val_filtro, ]
+      }
+    }
+    
+    time_col <- intersect(c("TIME_PERIOD", "time"), names(df))[1]
+    out <- df[df$geo %in% paesi_29 & df[[time_col]] %in% anni_panel, ]
+    
+    out %>%
+      transmute(
+        geo = as.character(geo),
+        year = as.integer(.data[[time_col]]),
+        val = values
+      ) %>%
+      filter(!is.na(val)) %>%
+      group_by(geo, year) %>%
+      summarise(!!nome_valore := first(val), .groups = "drop")
+  }, error = function(e) {
+    tibble(geo = character(), year = integer(), !!nome_valore := numeric())
+  })
+}
+
+# --- BLOCCO 1: DEMOGRAFIA, PARITY, TIMING E STRUTTURA FAMILIARE ---
+tfr          <- estrai_eurostat("demo_find",     list(indic_de = "TOTFERRT"),   "tfr_tot")
+pct_1        <- estrai_eurostat("demo_find",     list(indic_de = "LBIRTHR1PC"), "quota_primo_figlio")
+pct_2        <- estrai_eurostat("demo_find",     list(indic_de = "LBIRTHR2PC"), "quota_secondo_figlio")
+age1         <- estrai_eurostat("demo_find",     list(indic_de = "AGEMOTH1"),   "eta_primo_figlio")
+divorce_rate <- estrai_eurostat("demo_ndivind",  list(indic_de = "GDIVRT"),     "tasso_divorzi")
+old_dep      <- estrai_eurostat("demo_pjanind",  list(indic_de = "OLDDEP1"),    "indice_dipendenza_anziani")
+net_mig      <- estrai_eurostat("demo_gind",     list(indic_de = "CNMIGRATRT"), "saldo_migratorio_tasso")
+pop_dens     <- estrai_eurostat("demo_r_d3dens", list(unit = "PER_KM2"),        "densita_popolazione")
+
+# --- BLOCCO 2: REDDITO, DISUGUAGLIANZA, ABITAZIONE E PREZZI ---
+gini         <- estrai_eurostat("ilc_di12",      list(age = "TOTAL"), "gini")
+med_inc      <- estrai_eurostat("ilc_di03",      list(age = "TOTAL", sex = "T", indic_il = "MED_E", unit = "PPS"), "reddito_mediano_pps")
+overburden   <- estrai_eurostat("ilc_lvho07a",   list(incgrp = "TOTAL", sex = "T", age = "TOTAL", unit = "PC"), "housing_overburden")
+renters      <- estrai_eurostat("ilc_lvho02",    list(incgrp = "TOTAL", hhtyp = "TOTAL", tenure = "RENT", unit = "PC"), "quota_affitto")
+overcrowding <- estrai_eurostat("ilc_lvho05a",   list(incgrp = "TOTAL", sex = "T", age = "TOTAL", unit = "PC"), "sovraffollamento_abitativo")
+hicp_tot     <- estrai_eurostat("prc_hicp_aind", list(coicop = "CP00", unit = "RCH_A_AVG"), "inflazione_hicp")
+hicp_rent    <- estrai_eurostat("prc_hicp_aind", list(coicop = "CP041", unit = "RCH_A_AVG"), "inflazione_affitti")
+
+# --- BLOCCO 3: MERCATO DEL LAVORO, PRECARIETÀ E SETTORI ---
+unemp_f    <- estrai_eurostat("une_rt_a",      list(sex = "F", age = "Y25-74", unit = "PC_ACT"), "disocc_femm")
+unemp_y    <- estrai_eurostat("une_rt_a",      list(sex = "T", age = "Y15-29", unit = "PC_ACT"), "disocc_giovanile")
+emp_f      <- estrai_eurostat("lfsa_ergan",    list(sex = "F", age = "Y25-49", citizen = "TOTAL", unit = "PC"), "occupazione_femm_25_49")
+temp_emp_y <- estrai_eurostat("lfsa_etpgan",   list(sex = "T", age = "Y15-29", citizen = "TOTAL", unit = "PC"), "contratti_termine_giovani")
+gpg        <- estrai_eurostat("earn_gr_gpgr2", list(nace_r2 = "B-S_X_O", unit = "PC"), "gender_pay_gap")
+hightech   <- estrai_eurostat("htec_emp_nat2", list(sex = "T", nace_r2 = "HTC", unit = "PC_EMP"), "occupati_hightech_pct")
+
+# --- BLOCCO 4: CAPITALE UMANO E WELFARE ---
+tert_edu    <- estrai_eurostat("edat_lfse_03", list(sex = "F", age = "Y25-34", isced11 = "ED5-8", unit = "PC"), "istruzione_terz_f")
+fam_spend   <- estrai_eurostat("gov_10a_exp",  list(cofog99 = "GF1004", sector = "S13", na_item = "TE", unit = "PC_GDP"), "spesa_famiglia_pil")
+fam_pps_hab <- estrai_eurostat("spr_exp_ffa",  list(spdeps = "SPB", unit = "PPS_HAB"), "spesa_famiglia_pps_hab")
+
+df_nidi_raw <- get_eurostat("ilc_caindformal", time_format = "num", cache = FALSE)
+time_col_nidi <- intersect(c("TIME_PERIOD", "time"), names(df_nidi_raw))[1]
+
+childcare <- df_nidi_raw %>%
+  filter(
+    geo %in% paesi_29,
+    age == "Y_LT3",
+    duration %in% c("H1-29", "H_GE30"),
+    unit == "PC",
+    .data[[time_col_nidi]] %in% anni_panel
+  ) %>%
+  transmute(
+    geo = as.character(geo),
+    year = as.integer(.data[[time_col_nidi]]),
+    val = values
+  ) %>%
+  filter(!is.na(val)) %>%
+  group_by(geo, year) %>%
+  summarise(asili_nido_0_2 = sum(val), .groups = "drop")
+
+# --- BLOCCO 5: VARIABILI CANDIDATE ULTERIORI (SOGGETTE A FILTRO QUALITÀ) ---
+hpi_var     <- estrai_eurostat("prc_hpi_a",    list(purchase = "TOTAL", unit = "RCH_A_AVG"), "prezzi_case_var")
+fem_15_49   <- estrai_eurostat("demo_pjanind", list(indic_de = "PC_FM_Y15-49"), "quota_donne_15_49")
+out_wedlock <- estrai_eurostat("demo_find",    list(indic_de = "OMARPC"), "nati_fuori_matrimonio")
+mat_depriv  <- estrai_eurostat("ilc_mdsd11",   list(age = "TOTAL", sex = "T", unit = "PC"), "deprivazione_materiale")
+
+# 2. Unione dei dataframe
+lista_df <- list(
+  griglia_base,
+  tfr, pct_1, pct_2, age1, divorce_rate, old_dep, net_mig, pop_dens,
+  gini, med_inc, overburden, renters, overcrowding, hicp_tot, hicp_rent,
+  unemp_f, unemp_y, emp_f, temp_emp_y, gpg, hightech,
+  tert_edu, childcare, fam_spend, fam_pps_hab,
+  hpi_var, fem_15_49, out_wedlock, mat_depriv
+)
+
+panel_raw <- reduce(lista_df, left_join, by = c("geo", "year")) %>%
+  arrange(geo, year)
+
+# Controllo dettagliato NA grezzi e Paesi completamente vuoti
+vars_all <- setdiff(names(panel_raw), c("geo", "year"))
+
+report_na_grezzi <- data.frame(
+  Variabile = vars_all,
+  NA_Grezzi = colSums(is.na(panel_raw[, vars_all])),
+  NA_Pct = round(colMeans(is.na(panel_raw[, vars_all])) * 100, 2),
+  Paesi_Vuoti = sapply(vars_all, function(v) {
+    vuoti <- panel_raw %>%
+      group_by(geo) %>%
+      summarise(all_na = all(is.na(.data[[v]])), .groups = "drop") %>%
+      filter(all_na) %>%
+      pull(geo)
+    if (length(vuoti) == 0) "Nessuno" else paste(vuoti, collapse = ", ")
+  }),
+  row.names = NULL
+)
+
+# 3. Filtro automatico: scarta variabili con >15% NA o almeno un Paese vuoto
+variabili_scartate <- report_na_grezzi %>%
+  filter(NA_Pct > 15 | Paesi_Vuoti != "Nessuno")
+
+panel_clean <- panel_raw %>% select(-all_of(variabili_scartate$Variabile))
+na_grezzi_tenute <- colSums(is.na(panel_clean))
+
+# 4. Stadio 1: interpolazione lineare intra-Paese (maxgap = 2, rule = 1)
+vars_num <- setdiff(names(panel_clean), c("geo", "year"))
+
+panel_interp <- panel_clean %>%
+  arrange(geo, year) %>%
+  group_by(geo) %>%
+  mutate(across(
+    all_of(vars_num),
+    ~ if (sum(!is.na(.x)) >= 2) na.approx(.x, x = year, maxgap = 2, na.rm = FALSE, rule = 1) else .x
+  )) %>%
+  ungroup()
+
+na_post_interp <- colSums(is.na(panel_interp))
+
+# 5. Stadio 2: imputazione Random Forest (missForest)
+df_per_rf <- panel_interp %>%
+  mutate(geo = as.factor(geo)) %>%
+  as.data.frame()
+
+set.seed(42)
+rf_out <- missForest(df_per_rf, verbose = FALSE)
+
+# 6. Ricomposizione finale e calcolo tassi parity-specifici
+panel_0na <- rf_out$ximp %>%
+  mutate(
+    geo = as.character(geo),
+    year = as.integer(year),
+    tfr_1 = round(tfr_tot * (quota_primo_figlio / 100), 3),
+    tfr_2 = round(tfr_tot * (quota_secondo_figlio / 100), 3)
+  ) %>%
+  arrange(geo, year)
+
+stopifnot(sum(is.na(panel_0na)) == 0)
+
+write.csv(panel_0na, "panel_tesi_0NA_definitivo.csv", row.names = FALSE)
+```
+
+# Diagnostica degli Scarti e dell'Imputazione a Due Stadi
+
+## Variabili Candidate Escluse dal Filtro di Qualità
+
+```{r diagnostica-scarti, echo=FALSE}
+kable(
+  variabili_scartate,
+  row.names = FALSE,
+  booktabs = TRUE,
+  caption = "Variabili candidate escluse automaticamente per lacune strutturali (>15% NA o Paesi mancanti)"
+)
+```
+
+## Evoluzione dei Valori Mancanti sulle Variabili Selezionate
+
+La tabella seguente documenta la riduzione progressiva dei valori mancanti per ciascuna variabile mantenuta nel dataset nelle tre fasi della pipeline (dati grezzi Eurostat, dopo interpolazione lineare intra-Paese e dopo imputazione multivariata `missForest`).
+
+```{r diagnostica-na, echo=FALSE}
+na_finali <- colSums(is.na(panel_0na))
+
+tabella_diagnostica <- data.frame(
+  Variabile = names(na_finali),
+  NA_Grezzi = c(na_grezzi_tenute, tfr_1 = na_grezzi_tenute["quota_primo_figlio"], tfr_2 = na_grezzi_tenute["quota_secondo_figlio"]),
+  NA_Post_Interp = c(na_post_interp, tfr_1 = na_post_interp["quota_primo_figlio"], tfr_2 = na_post_interp["quota_secondo_figlio"]),
+  NA_Finali = na_finali,
+  Copertura_Finale_Pct = round((1 - na_finali / nrow(panel_0na)) * 100, 1)
+)
+
+kable(
+  tabella_diagnostica,
+  row.names = FALSE,
+  booktabs = TRUE,
+  longtable = TRUE,
+  caption = "Riepilogo dei valori mancanti per variabile nei tre stadi della pipeline (N = 406 osservazioni)"
+)
+```
+
+* **Errore Out-Of-Bag (NRMSE) di `missForest`:** `r round(rf_out$OOBerror[1], 4)`
+* **Dimensioni finali del dataset salvato (`panel_tesi_0NA_definitivo.csv`):** `r nrow(panel_0na)` righe $\times$ `r ncol(panel_0na)` colonne (`r sum(is.na(panel_0na))` valori mancanti).
+
+# Statistiche Descrittive del Dataset Finale
+
+```{r statistiche-descrittive, echo=FALSE}
+vars_desc <- setdiff(names(panel_0na), c("geo", "year"))
+
+desc_stats <- data.frame(
+  Variabile = vars_desc,
+  Media = round(sapply(panel_0na[vars_desc], mean), 2),
+  SD = round(sapply(panel_0na[vars_desc], sd), 2),
+  Mediana = round(sapply(panel_0na[vars_desc], median), 2),
+  Min = round(sapply(panel_0na[vars_desc], min), 2),
+  Max = round(sapply(panel_0na[vars_desc], max), 2)
+)
+
+kable(
+  desc_stats,
+  row.names = FALSE,
+  booktabs = TRUE,
+  longtable = TRUE,
+  caption = "Statistiche descrittive delle variabili nel panel definitivo (29 Paesi, 2010–2023)"
+)
+```

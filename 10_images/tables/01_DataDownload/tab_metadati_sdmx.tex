@@ -1,0 +1,40 @@
+
+\begin{longtable}[t]{llll}
+\caption{\label{tab:metadati_sdmx}Riepilogo dei codici tabella e dei filtri SDMX Eurostat delle 27 variabili definitive}\\
+\toprule
+Variabile & Dominio & Tabella & Filtro\_SDMX\\
+\midrule
+tfr\_tot & Demografia & demo\_find & TOTFERRT\\
+quota\_primo\_figlio & Demografia & demo\_find & LBIRTHR1PC\\
+quota\_secondo\_figlio & Demografia & demo\_find & LBIRTHR2PC\\
+tfr\_1 & Demografia & Derivata & tfr\_tot * pct\_1\\
+tfr\_2 & Demografia & Derivata & tfr\_tot * pct\_2\\
+\addlinespace
+eta\_primo\_figlio & Demografia & demo\_find & AGEMOTH1\\
+tasso\_divorzi & Demografia & demo\_ndivind & GDIVRT\\
+indice\_dipendenza\_anziani & Demografia & demo\_pjanind & OLDDEP1\\
+saldo\_migratorio\_tasso & Demografia & demo\_gind & CNMIGRATRT\\
+densita\_popolazione & Demografia & demo\_r\_d3dens & PER\_KM2\\
+\addlinespace
+gini & Reddito & ilc\_di12 & age=TOTAL\\
+reddito\_mediano\_pps & Reddito & ilc\_di03 & MED\_E, PPS\\
+housing\_overburden & Abitazione & ilc\_lvho07a & TOTAL, PC\\
+quota\_affitto & Abitazione & ilc\_lvho02 & RENT, PC\\
+sovraffollamento\_abitativo & Abitazione & ilc\_lvho05a & TOTAL, PC\\
+\addlinespace
+inflazione\_hicp & Prezzi & prc\_hicp\_aind & CP00, RCH\_A\_AVG\\
+inflazione\_affitti & Prezzi & prc\_hicp\_aind & CP041, RCH\_A\_AVG\\
+disocc\_femm & Lavoro & une\_rt\_a & F, Y25-74\\
+disocc\_giovanile & Lavoro & une\_rt\_a & T, Y15-29\\
+occupazione\_femm\_25\_49 & Lavoro & lfsa\_ergan & F, Y25-49\\
+\addlinespace
+contratti\_termine\_giovani & Lavoro & lfsa\_etpgan & T, Y15-29, PC\\
+gender\_pay\_gap & Lavoro & earn\_gr\_gpgr2 & B-S\_X\_O, PC\\
+occupati\_hightech\_pct & Lavoro & htec\_emp\_nat2 & HTC, PC\_EMP\\
+istruzione\_terz\_f & Capitale Umano & edat\_lfse\_03 & F, Y25-34, ED5-8\\
+asili\_nido\_0\_2 & Welfare & ilc\_caindformal & Y\_LT3, H1-29+GE30\\
+\addlinespace
+spesa\_famiglia\_pil & Welfare & gov\_10a\_exp & GF1004, S13, PC\_GDP\\
+spesa\_famiglia\_pps\_hab & Welfare & spr\_exp\_ffa & SPB, PPS\_HAB\\
+\bottomrule
+\end{longtable}

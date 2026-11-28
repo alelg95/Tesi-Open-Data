@@ -1,0 +1,436 @@
+---
+title: "Analisi Esplorativa Panel: Correlazioni Multimetriche, Grey Relational Analysis, PCA e Diagnostica VIF (2010–2023)"
+author: "Alessandro La Gamba"
+date: "`r Sys.Date()`"
+output:
+  pdf_document:
+    toc: true
+    number_sections: true
+    keep_tex: true
+  html_document:
+    toc: true
+    toc_float: true
+    number_sections: true
+header-includes:
+  - \usepackage{booktabs}
+  - \usepackage{longtable}
+  - \usepackage{array}
+  - \usepackage{amsmath}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = FALSE,
+  warning = FALSE,
+  message = FALSE
+)
+options(knitr.kable.NA = "—")
+```
+
+# Impostazione dell'Analisi Esplorativa
+
+Prima di stimare i modelli econometrici e di Machine Learning, questa fase esplorativa serve a capire come si muovono i dati raccolti nel panel `panel_tesi_0NA_definitivo.csv` ($N = 29$ Paesi europei osservati dal $2010$ al $2023$, per un totale di $406$ osservazioni). L'obiettivo è studiare le relazioni tra il **Tasso di Fecondità Totale (`tfr_tot`)** e i **22 regressori** socio-economici, demografici e istituzionali (escludendo `tfr_1`, `tfr_2` e le quote per ordine di nascita, che sono componenti algebriche della stessa variabile dipendente).
+
+In un dataset panel non ha senso calcolare una sola correlazione globale su tutte le $406$ righe messe insieme (*pooled*), perché si mescolerebbero due fenomeni diversi: le differenze strutturali tra Paesi (ad esempio Nord Europa contro Sud Europa) e l'evoluzione nel tempo dentro ciascun singolo Paese. Per tenerli separati, l'analisi segue tre passaggi:
+
+1. **Confronto su quattro metriche di associazione ($23 \times 23$):**
+   * **Pearson *Within* ($\tilde{X}_{it} = X_{it} - \bar{X}_i$):** misura la correlazione lineare nel tempo all'interno dei singoli Paesi, dopo aver sottratto a ogni variabile la sua media nazionale. È la metrica più coerente con gli stimatori *Fixed Effects*.
+   * **Pearson *Between* ($\bar{X}_i$):** calcolata sulle medie di periodo dei $29$ Paesi (dove la soglia di significatività al $5\%$ è circa $\vert{}r\vert{} \approx 0.367$), coglie le differenze strutturali tra modelli nazionali.
+   * **Spearman *Within*:** misura la correlazione sui ranghi degli scarti intra-Paese, permettendo di individuare relazioni monotone anche quando non sono lineari o quando ci sono anni anomali.
+   * **Grey Relational Grade — GRG di Deng ($\zeta = 0.5$):** misura quanto due serie storiche normalizzate si muovono con la stessa forma geometrica all'interno di ciascun Paese, riuscendo a cogliere legami non lineari o a soglia su serie corte ($T = 14$). Viene calcolato solo *within* perché i $29$ Paesi non hanno un ordinamento naturale lungo cui confrontare una traiettoria.
+2. **Analisi delle Componenti Principali (PCA Panel):** applicata separatamente sulle medie nazionali (*Between*) e sugli scarti centrati (*Within*) per riassumere i principali fattori latenti del dataset.
+3. **Controllo della Multicollinearità (VIF):** calcolo dei *Variance Inflation Factors* prima e dopo l'eliminazione delle variabili ridondanti, così da arrivare alle regressioni con un set pulito di regressori.
+
+```{r calcolo-metriche}
+library(dplyr)
+library(corrplot)
+library(ggplot2)
+library(knitr)
+library(car)
+
+df <- read.csv("panel_tesi_0NA_definitivo.csv")
+
+target <- "tfr_tot"
+escludi <- c("geo", "year", target, "tfr_1", "tfr_2", "quota_primo_figlio", "quota_secondo_figlio")
+regressori <- setdiff(names(df), escludi)
+tutte_vars <- c(target, regressori)
+
+# Trasformazioni Within e Between
+df_within <- df %>%
+  group_by(geo) %>%
+  mutate(across(all_of(tutte_vars), ~ .x - mean(.x))) %>%
+  ungroup()
+
+df_between <- df %>%
+  group_by(geo) %>%
+  summarise(across(all_of(tutte_vars), mean), .groups = "drop")
+
+cor_pearson_within  <- cor(df_within[, tutte_vars], method = "pearson")
+cor_pearson_between <- cor(df_between[, tutte_vars], method = "pearson")
+cor_spearman_within <- cor(df_within[, tutte_vars], method = "spearman")
+
+# Grey Relational Analysis (Deng, 1982)
+calcola_grg <- function(y, x, zeta = 0.5) {
+  y_norm <- (y - min(y)) / (max(y) - min(y) + 1e-12)
+  x_norm <- (x - min(x)) / (max(x) - min(x) + 1e-12)
+  
+  diff_dir <- abs(y_norm - x_norm)
+  diff_inv <- abs(y_norm - (1 - x_norm))
+  
+  grg_dir <- mean((min(diff_dir) + zeta * max(diff_dir)) / (diff_dir + zeta * max(diff_dir)))
+  grg_inv <- mean((min(diff_inv) + zeta * max(diff_inv)) / (diff_inv + zeta * max(diff_inv)))
+  
+  max(grg_dir, grg_inv)
+}
+
+p <- length(tutte_vars)
+mat_grg_23 <- matrix(1, nrow = p, ncol = p, dimnames = list(tutte_vars, tutte_vars))
+
+for (i in 1:(p - 1)) {
+  for (j in (i + 1):p) {
+    val_ij <- mean(sapply(unique(df$geo), function(paese) {
+      sub_df <- df %>% filter(geo == paese)
+      calcola_grg(sub_df[[tutte_vars[i]]], sub_df[[tutte_vars[j]]])
+    }))
+    mat_grg_23[i, j] <- val_ij
+    mat_grg_23[j, i] <- val_ij
+  }
+}
+
+# Ordinamento comune per le 4 matrici: tfr_tot in testa + clustering gerarchico
+ordine_reg <- corrMatOrder(cor_pearson_within[regressori, regressori], order = "hclust")
+vars_ord <- c(target, regressori[ordine_reg])
+
+palette_div <- colorRampPalette(c("#2166AC", "#F7F7F7", "#B2182B"))(200)
+palette_seq <- colorRampPalette(c("#F7FBFF", "#6BAED6", "#08306B"))(200)
+```
+
+# Confronto Sintetico delle Quattro Metriche verso `tfr_tot`
+
+La Tabella 1 mette a confronto diretto il legame di ciascuno dei $22$ regressori con la fecondità totale (`tfr_tot`) secondo le quattro metriche, ordinando le variabili in base all'intensità della correlazione lineare *within*.
+
+```{r tabella-confronto}
+tabella_4_metriche <- data.frame(
+  Variabile  = regressori,
+  Pearson_W  = round(cor_pearson_within[regressori, target], 3),
+  Pearson_B  = round(cor_pearson_between[regressori, target], 3),
+  Spearman_W = round(cor_spearman_within[regressori, target], 3),
+  Grey_GRG_W = round(mat_grg_23[regressori, target], 3)
+) %>%
+  arrange(desc(abs(Pearson_W)))
+
+kable(
+  tabella_4_metriche,
+  row.names = FALSE,
+  booktabs = TRUE,
+  longtable = TRUE,
+  caption = "Confronto tra Pearson Within, Pearson Between, Spearman Within e Grey Relational Grade verso tfr\\_tot"
+)
+```
+
+Il confronto mette subito in luce tre aspetti chiave:
+
+1. **Il peso del rinvio delle nascite e della casa nel tempo:** dentro i singoli Paesi (*Pearson Within*), le variabili più legate al calo della fecondità sono l'età media al primo parto (`eta_primo_figlio`, $-0.395$) e la quota di famiglie in affitto (`quota_affitto`, $-0.367$).
+2. **Il ribaltamento di segno tra Paesi e dentro i Paesi:** variabili come la copertura degli asili nido (`asili_nido_0_2`), il reddito mediano in PPS (`reddito_mediano_pps`) e l'istruzione universitaria femminile (`istruzione_terz_f`) hanno segno **positivo** nel confronto *between* tra Paesi (i Paesi più ricchi e con più welfare fanno tendenzialmente più figli), ma segno **negativo** nel confronto *within* ($-0.309$, $-0.319$ e $-0.234$). Questo succede perché tra il 2010 e il 2023 in quasi tutta Europa sono saliti contemporaneamente redditi nominali, istruzione e posti nido mentre il TFR scendeva ovunque: è la prova empirica che nelle stime econometriche serviranno gli **effetti fissi temporali** (*Two-Way Fixed Effects*) per depurare questo trend comune.
+3. **Shock non lineari catturati dal GRG:** l'inflazione degli affitti (`inflazione_affitti`) ha una correlazione lineare quasi nulla ($-0.047$), ma risulta prima in assoluto nella *Grey Relational Analysis* ($\text{GRG} = 0.689$), seguita dalla disoccupazione femminile ($0.681$). Significa che queste variabili non muovono il TFR in modo graduale ogni anno, ma agiscono per shock concentrati in specifici momenti di crisi (2011–2013 e 2022–2023).
+
+# Lettura delle Quattro Matrici di Correlazione ($23 \times 23$)
+
+Per rendere immediato il confronto visivo, tutte e quattro le matrici mantengono lo stesso ordine delle variabili: `tfr_tot` nella prima riga e colonna, seguito dai $22$ regressori raggruppati tramite clustering gerarchico (`hclust`) sulla struttura *within*.
+
+## Matrice 1: Correlazione Lineare di Pearson *Within*
+
+```{r mat-pearson-within, fig.width=11, fig.height=10, fig.cap="Matrice 1 — Pearson Within (scarti dalle medie nazionali): tfr\\_tot e 22 regressori"}
+corrplot(
+  cor_pearson_within[vars_ord, vars_ord],
+  method = "color",
+  type = "upper",
+  col = palette_div,
+  col.lim = c(-1, 1),
+  tl.col = "black",
+  tl.cex = 0.70,
+  tl.srt = 45,
+  addCoef.col = "black",
+  number.cex = 0.45,
+  diag = FALSE,
+  mar = c(0, 0, 1, 0)
+)
+```
+
+**Cosa mostra il grafico:** Guardando la prima riga (`tfr_tot`), le celle blu più intense confermano che, quando all'interno di un Paese aumentano `eta_primo_figlio` ($-0.40$), `quota_affitto` ($-0.37$), `reddito_mediano_pps` ($-0.32$) e `asili_nido_0_2` ($-0.31$), il TFR tende a scendere. Osservando invece l'interno della matrice, salta subito all'occhio un grande blocco rosso in alto a destra: variabili come `eta_primo_figlio`, `indice_dipendenza_anziani`, `reddito_mediano_pps`, `occupazione_femm_25_49`, `istruzione_terz_f` e `occupati_hightech_pct` hanno correlazioni reciproche molto alte (spesso tra $0.60$ e $0.85$) perché condividono tutte lo stesso trend di fondo nel periodo 2010–2023. Ancora più evidente è la coppia `disocc_femm` e `disocc_giovanile`, praticamente sovrapposte con $r = 0.95$.
+
+## Matrice 2: Correlazione Lineare di Pearson *Between*
+
+```{r mat-pearson-between, fig.width=11, fig.height=10, fig.cap="Matrice 2 — Pearson Between (medie nazionali 2010–2023, N = 29): tfr\\_tot e 22 regressori"}
+corrplot(
+  cor_pearson_between[vars_ord, vars_ord],
+  method = "color",
+  type = "upper",
+  col = palette_div,
+  col.lim = c(-1, 1),
+  tl.col = "black",
+  tl.cex = 0.70,
+  tl.srt = 45,
+  addCoef.col = "black",
+  number.cex = 0.45,
+  diag = FALSE,
+  mar = c(0, 0, 1, 0)
+)
+```
+
+**Cosa mostra il grafico:** Confrontando le medie dei $29$ Paesi, i colori della prima riga (`tfr_tot`) cambiano rispetto alla Matrice 1. Compaiono celle rosse positive in corrispondenza di `spesa_famiglia_pil` ($+0.47$), `occupati_hightech_pct` ($+0.38$), `occupazione_femm_25_49` ($+0.37$) e `asili_nido_0_2` ($+0.29$), mentre restano blu `disocc_femm` ($-0.40$) e `sovraffollamento_abitativo` ($-0.26$). La matrice fotografa la frattura geografica europea: da un lato i Paesi nordici e centro-occidentali con redditi più alti, mercati del lavoro femminili solidi e welfare familiare generoso; dall'altro i Paesi mediterranei ed est-europei con maggiore disoccupazione o disagio abitativo.
+
+## Matrice 3: Correlazione sui Ranghi di Spearman *Within*
+
+```{r mat-spearman-within, fig.width=11, fig.height=10, fig.cap="Matrice 3 — Spearman Within (ranghi sugli scarti intra-Paese): tfr\\_tot e 22 regressori"}
+corrplot(
+  cor_spearman_within[vars_ord, vars_ord],
+  method = "color",
+  type = "upper",
+  col = palette_div,
+  col.lim = c(-1, 1),
+  tl.col = "black",
+  tl.cex = 0.70,
+  tl.srt = 45,
+  addCoef.col = "black",
+  number.cex = 0.45,
+  diag = FALSE,
+  mar = c(0, 0, 1, 0)
+)
+```
+
+**Cosa mostra il grafico:** Passando ai ranghi di Spearman per neutralizzare l'effetto di singoli anni anomali (come il 2020 del COVID-19 o il picco inflazionistico del 2022), la struttura di fondo resta coerente con Pearson *Within*, ma emergono con molta più forza i vincoli fisici e urbani: la correlazione negativa con `tfr_tot` si rafforza nettamente per `sovraffollamento_abitativo` (che passa da $-0.26$ a $-0.38$) e per `densita_popolazione` (da $-0.27$ a $-0.35$). Al contrario, l'inflazione generale (`inflazione_hicp`) si attenua da $-0.18$ a $-0.13$, confermando che il suo legame lineare era guidato soprattutto dal picco isolato del biennio finale.
+
+## Matrice 4: Grey Relational Grade (GRG) *Within*
+
+```{r mat-grey-within, fig.width=11, fig.height=10, fig.cap="Matrice 4 — Grey Relational Grade Within (Deng, zeta = 0.5): tfr\\_tot e 22 regressori"}
+corrplot(
+  mat_grg_23[vars_ord, vars_ord],
+  is.corr = FALSE,
+  method = "color",
+  type = "upper",
+  col = palette_seq,
+  col.lim = c(0.55, 1),
+  tl.col = "black",
+  tl.cex = 0.70,
+  tl.srt = 45,
+  addCoef.col = "black",
+  number.cex = 0.45,
+  diag = FALSE,
+  mar = c(0, 0, 1, 0)
+)
+```
+
+**Cosa mostra il grafico:** A differenza delle tre matrici precedenti, il *Grey Relational Grade* (scala blu sequenziale, con valori compresi tra $0.55$ e $1$) non misura pendenze lineari ma la somiglianza geometrica tra le curve temporali dentro ogni Paese. Nella prima riga (`tfr_tot`) i valori più alti ($0.68\text{--}0.69$) si concentrano su `inflazione_affitti` ($0.69$), `disocc_femm` ($0.68$), `inflazione_hicp` ($0.67$) e `disocc_giovanile` ($0.67$). Variabili che in Pearson sembravano irrilevanti mostrano qui una forte sincronia geometrica con le svolte del TFR, perché reagiscono rapidamente alle fasi recessive e ai rincari abitativi senza seguire una retta.
+
+# Analisi delle Componenti Principali (PCA Panel)
+
+Per capire quante dimensioni latenti riassumono davvero i $22$ regressori, la PCA è stata eseguita separatamente sulle medie nazionali (**PCA *Between***, $N = 29$) e sugli scarti centrati intra-Paese (**PCA *Within***, $NT = 406$), dopo aver standardizzato tutte le variabili ($\mu = 0, \sigma = 1$).
+
+```{r calcolo-pca}
+pca_between <- prcomp(df_between[, regressori], center = TRUE, scale. = TRUE)
+pca_within  <- prcomp(df_within[, regressori], center = TRUE, scale. = TRUE)
+
+estrai_diagnostica_pca <- function(pca_obj, tipo_label) {
+  eig <- pca_obj$sdev^2
+  var_pct <- eig / sum(eig) * 100
+  cum_pct <- cumsum(var_pct)
+  data.frame(
+    Tipo = tipo_label,
+    PC = factor(paste0("PC", seq_along(eig)), levels = paste0("PC", seq_along(eig))),
+    Indice = seq_along(eig),
+    Autovalore = round(eig, 3),
+    Varianza_Pct = round(var_pct, 2),
+    Cumulata_Pct = round(cum_pct, 2),
+    Kaiser = ifelse(eig > 1, "Autovalore > 1", "Autovalore <= 1")
+  )
+}
+
+diag_b <- estrai_diagnostica_pca(pca_between, "PCA Between (Strutturale, N = 29)")
+diag_w <- estrai_diagnostica_pca(pca_within,  "PCA Within (Dinamica Intra-Paese, NT = 406)")
+diag_pca <- rbind(diag_b, diag_w)
+```
+
+## Dimensionalità e Varianza Spiegata
+
+Con $22$ variabili standardizzate, ogni variabile contribuisce in media per $1/22 = 4.55\%$ alla varianza totale. La Tabella 2 riporta gli autovalori e le quote di varianza per le prime otto componenti principali.
+
+```{r tabella-autovalori-pca}
+tab_eig <- data.frame(
+  Componente = paste0("PC", 1:8),
+  Lambda_Between = diag_b$Autovalore[1:8],
+  Var_Between_Pct = diag_b$Varianza_Pct[1:8],
+  Cum_Between_Pct = diag_b$Cumulata_Pct[1:8],
+  Lambda_Within = diag_w$Autovalore[1:8],
+  Var_Within_Pct = diag_w$Varianza_Pct[1:8],
+  Cum_Within_Pct = diag_w$Cumulata_Pct[1:8]
+)
+
+kable(
+  tab_eig,
+  row.names = FALSE,
+  booktabs = TRUE,
+  caption = "Autovalori, varianza spiegata individuale e cumulata (%) per PC1–PC8 (PCA Between e PCA Within)"
+)
+```
+
+```{r pca-scree, fig.width=10.5, fig.height=4.8, fig.cap="Scree Plot e Criterio di Kaiser (linea rossa tratteggiata: autovalore = 1)"}
+ggplot(diag_pca %>% filter(Indice <= 12), aes(x = Indice, y = Autovalore)) +
+  geom_hline(yintercept = 1, linetype = "dashed", color = "#B2182B", linewidth = 0.8) +
+  geom_line(color = "#2166AC", linewidth = 0.9) +
+  geom_point(aes(color = Kaiser), size = 3) +
+  geom_text(aes(label = round(Autovalore, 2)), vjust = -0.8, size = 2.8) +
+  scale_color_manual(values = c("Autovalore > 1" = "#B2182B", "Autovalore <= 1" = "#636363")) +
+  scale_x_continuous(breaks = 1:12) +
+  facet_wrap(~ Tipo, scales = "free_y") +
+  labs(
+    x = "Componente Principale (PC1 - PC12)",
+    y = "Autovalore (Lambda)",
+    color = "Criterio di Kaiser"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+```
+
+**Lettura dello Scree Plot:** Secondo la regola di Kaiser ($\lambda > 1$, sopra la linea rossa tratteggiata), servono **7 componenti** per riassumere la dimensione *Between* e **6 componenti** per quella *Within*. Colpisce soprattutto il salto netto nel pannello di destra (*PCA Within*): la sola `PC1` ha un autovalore pari a $8.11$ (contro $2.23$ della `PC2`), a conferma che una quota molto ampia delle variazioni annuali nel dataset è guidata da un unico movimento temporale comune.
+
+```{r pca-varianza-cumulata, fig.width=10.5, fig.height=4.6, fig.cap="Quota di varianza spiegata individuale (barre) e cumulata (linea) per PC1–PC10"}
+ggplot(diag_pca %>% filter(Indice <= 10), aes(x = Indice)) +
+  geom_col(aes(y = Varianza_Pct), fill = "#6BAED6", alpha = 0.85, width = 0.65) +
+  geom_line(aes(y = Cumulata_Pct), color = "#08306B", linewidth = 1) +
+  geom_point(aes(y = Cumulata_Pct), color = "#08306B", size = 2.5) +
+  geom_hline(yintercept = 60, linetype = "dotted", color = "#B2182B", linewidth = 0.8) +
+  geom_text(aes(y = Cumulata_Pct, label = paste0(round(Cumulata_Pct, 1), "%")),
+            vjust = -0.7, size = 2.7, color = "#08306B", fontface = "bold") +
+  scale_x_continuous(breaks = 1:10) +
+  scale_y_continuous(limits = c(0, 108)) +
+  facet_wrap(~ Tipo) +
+  labs(
+    x = "Numero di Componenti Principali",
+    y = "Varianza Spiegata (%)"
+  ) +
+  theme_minimal()
+```
+
+**Lettura della Varianza Cumulata:** Le prime quattro componenti superano o sfiorano la soglia del $60\%$ in entrambi i piani: raggiungono il **$65.9\%$** nella *PCA Between* (dove il peso è distribuito in modo più equilibrato tra `PC1` $= 27.2\%$ e `PC2` $= 19.3\%$) e il **$59.6\%$** nella *PCA Within* (dove la `PC1` assorbe da sola il $36.9\%$ della variabilità complessiva).
+
+## Significato Economico delle Componenti e Mappa dei 29 Paesi
+
+La Tabella 3 riporta i pesi fattoriali (*loadings*) sulle principali componenti per entrambi i piani di analisi.
+
+```{r pca-loadings}
+loadings_b <- as.data.frame(round(pca_between$rotation[, 1:4], 3)) %>%
+  mutate(Variabile = rownames(.)) %>%
+  arrange(desc(abs(PC1)))
+
+loadings_w <- as.data.frame(round(pca_within$rotation[, 1:4], 3)) %>%
+  mutate(Variabile = rownames(.)) %>%
+  arrange(desc(abs(PC1)))
+
+tab_pca <- data.frame(
+  Var_Between = loadings_b$Variabile,
+  PC1_B = loadings_b$PC1,
+  PC2_B = loadings_b$PC2,
+  PC3_B = loadings_b$PC3,
+  Var_Within = loadings_w$Variabile,
+  PC1_W = loadings_w$PC1,
+  PC2_W = loadings_w$PC2,
+  PC4_W = loadings_w$PC4
+)
+
+kable(
+  tab_pca,
+  row.names = FALSE,
+  booktabs = TRUE,
+  caption = "Loadings fattoriali nella PCA Between (PC1–PC3) e nella PCA Within (PC1, PC2, PC4)"
+)
+```
+
+* **Nella *PCA Within*:** la `PC1` ($36.88\%$) pesa quasi allo stesso modo su tutte le variabili di trasformazione strutturale di lungo periodo: rinvio del primo figlio (`eta_primo_figlio` $= +0.308$), crescita del reddito mediano PPS ($+0.308$), invecchiamento (`indice_dipendenza_anziani` $= +0.307$), occupazione femminile ($+0.293$), settori high-tech ($+0.289$) e istruzione universitaria femminile ($+0.271$), opposte al calo della disoccupazione femminile ($-0.284$) e giovanile ($-0.279$). Le componenti successive isolano invece il ciclo economico (`PC2`, $10.12\%$) e gli shock dei prezzi (`PC4`, con `inflazione_hicp` $= +0.434$).
+* **Nella *PCA Between*:** la `PC1` ($27.16\%$) separa le economie ad alto reddito e welfare sviluppato (`reddito_mediano_pps` $= -0.375$, `quota_affitto` $= -0.296$, `asili_nido_0_2` $= -0.296$) da quelle con maggiore sovraffollamento abitativo ($+0.361$) e disuguaglianza (`gini` $= +0.230$). La `PC2` ($19.31\%$) distingue invece i Paesi con forte disoccupazione giovanile e maternità tardiva (`disocc_giovanile` $= +0.372$, `eta_primo_figlio` $= +0.318$) da quelli con alta occupazione femminile e inflazione media più vivace (`inflazione_hicp` $= -0.337$, `occupazione_femm_25_49` $= -0.293$).
+
+```{r pca-between, fig.width=9.5, fig.height=6.5, fig.cap="Mappa PCA Between (2010–2023): posizionamento strutturale dei 29 Paesi colorato per livello medio di tfr\\_tot"}
+var_exp_b <- round(summary(pca_between)$importance[2, 1:5] * 100, 1)
+
+scores_b <- as.data.frame(pca_between$x[, 1:2]) %>%
+  mutate(geo = df_between$geo, tfr_tot = df_between$tfr_tot)
+
+ggplot(scores_b, aes(x = PC1, y = PC2, color = tfr_tot, label = geo)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey70") +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey70") +
+  geom_point(size = 3.5) +
+  geom_text(vjust = -0.7, size = 3.3, fontface = "bold", show.legend = FALSE) +
+  scale_color_gradient(low = "#2166AC", high = "#B2182B", name = "TFR Medio") +
+  labs(
+    subtitle = paste0("PC1 (", var_exp_b[1], "% var.) vs PC2 (", var_exp_b[2], "% var.) — Cumulata PC1–PC4: 65.9%"),
+    x = paste0("PC1 (", var_exp_b[1], "%) — Sviluppo Economico/Welfare (sinistra) vs Disagio Abitativo (destra)"),
+    y = paste0("PC2 (", var_exp_b[2], "%) — Disoccupazione Giovanile/Postponement (alto) vs Occupazione Femminile (basso)")
+  ) +
+  theme_minimal()
+```
+
+**Lettura della Mappa dei Paesi:** Il piano fattoriale *Between* restituisce una geografia molto nitida dei modelli familiari europei:
+
+* **In alto a sinistra** si collocano i Paesi nordici e centro-occidentali (`SE`, `FR`, `DK`, `NO`, `NL`, `BE`, `IE`, `CH`, `LU`), caratterizzati da redditi elevati, ampia offerta di nidi e fecondità media più alta (punti rossi/arancioni).
+* **In alto a destra** si isolano i Paesi mediterranei (`EL`, `ES`, `IT`, `PT`), penalizzati contemporaneamente da disoccupazione giovanile, rinvio del primo figlio e minore sostegno pubblico, con i livelli medi di TFR più bassi del continente (punti blu scuro).
+* **In basso a destra** si raggruppano i Paesi dell'Europa centro-orientale e baltica (`RO`, `BG`, `LV`, `LT`, `PL`, `HU`, `SK`, `EE`), dove l'occupazione femminile è elevata ma pesano ancora vincoli strutturali legati al sovraffollamento abitativo e alla disuguaglianza dei redditi.
+
+# Controllo di Multicollinearità (VIF) e Selezione dei Regressori
+
+Prima di passare alle regressioni panel, occorre verificare se tra i $22$ regressori ci siano variabili quasi duplicate che renderebbero instabili le stime dei coefficienti. La Tabella 4 elenca le coppie con correlazione superiore a $0.65$ in valore assoluto sui due piani, mentre la Tabella 5 confronta i **Variance Inflation Factors** ($\text{VIF}_j = \frac{1}{1 - R_j^2}$) prima e dopo l'intervento di pulizia.
+
+```{r diagnostica-vif}
+estrai_coppie_alte <- function(mat_cor, tipo, soglia = 0.65) {
+  idx <- which(abs(mat_cor) > soglia & upper.tri(mat_cor), arr.ind = TRUE)
+  if (nrow(idx) == 0) return(NULL)
+  data.frame(
+    Dimensione = tipo,
+    Var_1 = rownames(mat_cor)[idx[, 1]],
+    Var_2 = colnames(mat_cor)[idx[, 2]],
+    Correlazione = round(mat_cor[idx], 3)
+  ) %>%
+    arrange(desc(abs(Correlazione)))
+}
+
+coppie_top <- rbind(
+  head(estrai_coppie_alte(cor_pearson_within[regressori, regressori], "Within", 0.65), 8),
+  head(estrai_coppie_alte(cor_pearson_between[regressori, regressori], "Between", 0.65), 8)
+)
+
+kable(
+  coppie_top,
+  row.names = FALSE,
+  booktabs = TRUE,
+  caption = "Principali coppie di regressori altamente correlate (|r| > 0.65) sulle dimensioni Within e Between"
+)
+
+form_completa <- as.formula(paste(target, "~", paste(regressori, collapse = " + ")))
+vif_pooled_pre <- vif(lm(form_completa, data = df))
+vif_within_pre <- vif(lm(form_completa, data = df_within))
+
+regressori_sel <- setdiff(regressori, c("disocc_giovanile"))
+form_sel <- as.formula(paste(target, "~", paste(regressori_sel, collapse = " + ")))
+vif_pooled_post <- vif(lm(form_sel, data = df))
+vif_within_post <- vif(lm(form_sel, data = df_within))
+
+tabella_vif_confronto <- data.frame(
+  Variabile       = regressori,
+  VIF_Pooled_Pre  = round(vif_pooled_pre[regressori], 2),
+  VIF_Within_Pre  = round(vif_within_pre[regressori], 2),
+  VIF_Pooled_Post = round(vif_pooled_post[regressori], 2),
+  VIF_Within_Post = round(vif_within_post[regressori], 2)
+) %>%
+  arrange(desc(VIF_Within_Pre))
+
+kable(
+  tabella_vif_confronto,
+  row.names = FALSE,
+  booktabs = TRUE,
+  caption = "Confronto dei Variance Inflation Factors (VIF) pre-selezione (22 regressori) e post-selezione (21 regressori, rimossa disocc\\_giovanile)"
+)
+```
+
+Il risultato dello screening è netto:
+
+* **Eliminazione di `disocc_giovanile`:** Nel set iniziale a $22$ variabili, `disocc_femm` e `disocc_giovanile` hanno una correlazione pari a $r_{\text{within}} = 0.953$ ($r_{\text{between}} = 0.941$), facendo esplodere i rispettivi $\text{VIF}_{\text{within}}$ a $18.12$ e $15.20$ (oltre $21$ nei dati *pooled*). Si è scelto di escludere **`disocc_giovanile`** e mantenere **`disocc_femm`**, perché la disoccupazione femminile misura direttamente il rischio occupazionale e reddituale delle potenziali madri, mentre le difficoltà dei giovani sul mercato del lavoro restano comunque rappresentate dai contratti a termine (`contratti_termine_giovani`).
+* **Set definitivo a $21$ regressori:** Rimuovendo `disocc_giovanile`, il $\text{VIF}_{\text{within}}$ di `disocc_femm` crolla da $18.12$ a $4.26$ e **tutti i $21$ regressori rimasti scendono ampiamente sotto la soglia critica di $10$** (il valore massimo è $7.05$ per `eta_primo_figlio`, con $17$ variabili su $21$ sotto la soglia prudenziale di $5$). La moderata collinearità residua su `eta_primo_figlio` ($7.05$), `occupazione_femm_25_49` ($5.65$), `reddito_mediano_pps` ($5.32$) e `indice_dipendenza_anziani` ($5.31$) riflette semplicemente il trend comune 2010–2023 e verrà ulteriormente abbattuta dall'inserimento degli effetti fissi temporali nei modelli econometrici.

@@ -1,0 +1,570 @@
+---
+title: "Modellazione Predittiva e Machine Learning: Confronto Out-of-Sample sui Determinanti della Fecondità Europea (2010–2023)"
+author: "Alessandro La Gamba"
+date: "`r Sys.Date()`"
+output:
+  pdf_document:
+    toc: true
+    number_sections: true
+    keep_tex: true
+  html_document:
+    toc: true
+    toc_float: true
+    number_sections: true
+header-includes:
+  - \usepackage{booktabs}
+  - \usepackage{longtable}
+  - \usepackage{array}
+  - \usepackage{amsmath}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = FALSE,
+  warning = FALSE,
+  message = FALSE
+)
+```
+
+# Impostazione Predittiva, Prevenzione del Data Leakage e Criteri di Selezione
+
+## Dal Paradigma Inferenziale alla Previsione Fuori Campione
+
+Mentre l'analisi econometrica panel (*Two-Way Fixed Effects*, TWFE) è finalizzata all'identificazione causale e strutturale degli effetti medi *within* all'interno del campione storico ($N = 29$ Paesi europei osservati dal $2010$ al $2023$, $T = 14$, $NT = 406$), il presente modulo sposta il baricentro sulla **capacità di generalizzazione fuori campione** (*out-of-sample prediction*) del Tasso di Fecondità Totale (`tfr_tot`). L'obiettivo è verificare empiricamente tre questioni metodologiche:
+
+1. **Linearità contro non linearità:** Se le determinanti socio-economiche, abitative e istituzionali della fecondità operino attraverso relazioni lineari additive oppure tramite curvature, effetti soglia e interazioni complesse catturabili solo da algoritmi non lineari;
+2. **Efficacia della selezione preventiva delle covariate (*feature selection*):** Se su un campione macroeconomico di dimensioni contenute ($NT = 406$) convenga impiegare l'intero insieme informativo disponibile oppure filtrare i regressori tramite criteri statistici ed econometrici;
+3. **Confronto tra paradigmi di apprendimento:** Come si comportino a parità di informazione quattro famiglie di stimatori profondamente diverse: la Regressione Lineare Multipla (**OLS**), la **Ridge Regression** ($L_2$), il **Random Forest** e una rete neurale artificiale **Multi-Layer Perceptron** (**MLP**).
+
+Per costringere i modelli ad apprendere esclusivamente i meccanismi strutturali socio-economici — evitando che gli algoritmi flessibili memorizzino l'identità nazionale o interpolino meccanicamente lungo la dimensione temporale — vengono preliminarmente esclusi gli identificativi `geo` e `year`, oltre alle componenti endogene costruite sul target (`tfr_1`, `tfr_2`, `quota_primo_figlio`, `quota_secondo_figlio`) e alla variabile `disocc_giovanile` (già scartata nello screening VIF per collinearità quasi perfetta con `disocc_femm`). Restano così **$p = 21$ regressori validi**.
+
+## Partizione Train/Test e Standardizzazione Senza Data Leakage
+
+Il dataset bilanciato viene suddiviso casualmente (`set.seed(42)`) in un **campione di addestramento** pari all'80% delle osservazioni ($n_{\text{train}} = 324$) e in un **campione di verifica** pari al restante 20% ($n_{\text{test}} = 82$), mantenuto rigorosamente isolato fino alla valutazione finale.
+
+Affinché i metodi sensibili alla scala delle covariate (penalizzazioni $L_1$ e $L_2$, proiezioni latenti PLS e discesa del gradiente nella rete neurale) trattino in modo equo tutti i predittori, ciascun regressore viene standardizzato a media zero e varianza unitaria. Per prevenire qualsiasi forma di *data leakage*, i parametri di centratura e scala sono stimati **unicamente sulle osservazioni di training**:
+
+$$z_{ij} = \frac{x_{ij} - \mu_j^{\text{train}}}{\sigma_j^{\text{train}}}, \qquad j = 1, \dots, 21$$
+
+dove $\mu_j^{\text{train}}$ e $\sigma_j^{\text{train}}$ indicano rispettivamente la media campionaria e la deviazione standard della $j$-esima covariata calcolate sul solo sottoinsieme $\mathcal{D}_{\text{train}}$.
+
+## Criteri Supervisionati di Selezione delle Variabili
+
+Allo stesso principio di isolamento del test set risponde la costruzione dei quattro insiemi di variabili in ingresso: poiché ogni procedura che utilizza la variabile risposta $y$ per scremare i predittori introdurrebbe una distorsione ottimistica se eseguita prima dello split, i tre criteri di riduzione vengono stimati *ex novo* esclusivamente sulle $324$ osservazioni di addestramento:
+
+1. **Set Completo ($p = 21$):** Comprende tutti i regressori validati e funge da riferimento informativo integrale.
+2. **PLS-VIP > 1 (*Partial Least Squares — Variable Importance in Projection*):** A differenza dell'Analisi delle Componenti Principali (PCA) — che sintetizza unicamente la varianza delle covariate ignorando $y$ — la regressione PLS estrae $H$ componenti latenti ortogonali $\mathbf{t}_h$ massimizzando la covarianza con `tfr_tot`. Selezionato il numero ottimale di componenti $H^*$ tramite *10-fold Cross-Validation* con regola parsimoniosa dell'errore standard (*1-SE rule*), si calcola l'indice VIP di Wold per ciascun regressore:
+   $$\text{VIP}_j = \sqrt{p \cdot \frac{\sum_{h=1}^{H^*} R^2(y, \mathbf{t}_h) \, w_{jh}^2}{\sum_{h=1}^{H^*} R^2(y, \mathbf{t}_h)}}$$
+   trattenendo le variabili con $\text{VIP}_j > 1$, ovvero quelle il cui contributo alla spiegazione congiunta di $X$ e $y$ supera la media.
+3. **Lasso con Regola 1-SE (*Least Absolute Shrinkage and Selection Operator*):** Risolve il problema di stima penalizzata $L_1$ tramite *10-fold Cross-Validation*:
+   $$\hat{\boldsymbol{\beta}}^{\text{Lasso}} = \arg\min_{\beta_0, \boldsymbol{\beta}} \left\{ \frac{1}{2 n_{\text{train}}} \sum_{i \in \mathcal{D}_{\text{train}}} (y_i - \beta_0 - \mathbf{z}_i'\boldsymbol{\beta})^2 + \lambda \sum_{j=1}^{p} |\beta_j| \right\}$$
+   adottando la soglia $\lambda_{\text{1se}}$ che seleziona il sottoinsieme più parsimonioso entro uno standard error dal minimo errore di cross-validazione.
+4. **Selezione Econometrica TWFE ($p < 0.05$):** Stima sul solo pannello di addestramento il modello *Two-Way Fixed Effects* completo con standard error robusti clusterizzati a livello nazionale (`HC1`), selezionando le determinanti statisticamente significative al $5\%$. Restringendo la stima alle $324$ osservazioni di training (rispetto alle $406$ dell'intero dataset), la leggera riduzione di potenza statistica porta a selezionare $4$ regressori strettamente al di sotto della soglia dello $0.05$, preservando la totale assenza di contaminazione informativa dal test set.
+
+```{r preparazione-e-selezione}
+library(dplyr)
+library(ranger)
+library(glmnet)
+library(pls)
+library(plm)
+library(lmtest)
+library(sandwich)
+library(torch)
+library(ggplot2)
+library(knitr)
+
+df <- read.csv("panel_tesi_0NA_definitivo.csv")
+
+target <- "tfr_tot"
+escludi <- c(
+  "geo", "year", target,
+  "tfr_1", "tfr_2", "quota_primo_figlio", "quota_secondo_figlio",
+  "disocc_giovanile"
+)
+regressori_21 <- setdiff(names(df), escludi)
+
+set.seed(42)
+n <- nrow(df)
+idx_train <- sample(seq_len(n), size = floor(0.80 * n))
+
+train_df <- df[idx_train, ]
+test_df  <- df[-idx_train, ]
+
+y_train <- train_df[[target]]
+y_test  <- test_df[[target]]
+
+X_train_raw <- as.matrix(train_df[, regressori_21])
+X_test_raw  <- as.matrix(test_df[, regressori_21])
+
+medie_tr <- colMeans(X_train_raw)
+sd_tr    <- apply(X_train_raw, 2, sd)
+
+X_train_std <- scale(X_train_raw, center = medie_tr, scale = sd_tr)
+X_test_std  <- scale(X_test_raw,  center = medie_tr, scale = sd_tr)
+
+# 1. PLS-VIP > 1
+set.seed(42)
+df_pls_tr <- data.frame(tfr_tot = y_train, X_train_std)
+pls_cv <- plsr(
+  tfr_tot ~ .,
+  data = df_pls_tr,
+  ncomp = 12,
+  scale = FALSE,
+  method = "oscorespls",
+  validation = "CV",
+  segments = 10
+)
+
+rmsep_cv_vals <- drop(RMSEP(pls_cv, estimate = "CV")$val)
+ncomp_1se <- selectNcomp(pls_cv, method = "onesigma", plot = FALSE)
+ncomp_min <- which.min(rmsep_cv_vals[-1])
+if (ncomp_1se < 2) ncomp_1se <- max(2, ncomp_min)
+
+calcola_pls_vip <- function(pls_mod, y_vec, ncomp_opt) {
+  W <- pls_mod$loading.weights[, 1:ncomp_opt, drop = FALSE]
+  W_norm2 <- sweep(W^2, 2, colSums(W^2), "/")
+  preds <- drop(predict(pls_mod, ncomp = 1:ncomp_opt))
+  if (ncomp_opt == 1) preds <- matrix(preds, ncol = 1)
+  r2_cum <- apply(preds, 2, function(p) cor(y_vec, p)^2)
+  r2_inc <- pmax(diff(c(0, r2_cum)), 0)
+  p <- nrow(W)
+  vip <- sqrt(p * as.numeric(W_norm2 %*% r2_inc) / sum(r2_inc))
+  names(vip) <- rownames(W)
+  sort(vip, decreasing = TRUE)
+}
+
+vip_scores   <- calcola_pls_vip(pls_cv, y_train, ncomp_1se)
+vars_pls_vip <- names(vip_scores)[vip_scores > 1]
+if (length(vars_pls_vip) < 2) vars_pls_vip <- names(vip_scores)[1:5]
+
+# 2. Lasso (regola 1-SE)
+set.seed(42)
+cv_lasso   <- cv.glmnet(X_train_std, y_train, alpha = 1)
+coef_1se   <- coef(cv_lasso, s = "lambda.1se")
+vars_lasso <- setdiff(rownames(coef_1se)[as.numeric(coef_1se) != 0], "(Intercept)")
+
+# 3. Econometria TWFE (p < 0.05 sul training set)
+pdata_tr  <- pdata.frame(train_df, index = c("geo", "year"))
+form_twfe <- as.formula(paste(target, "~", paste(regressori_21, collapse = " + ")))
+mod_twfe  <- plm(form_twfe, data = pdata_tr, model = "within", effect = "twoways")
+test_twfe <- coeftest(mod_twfe, vcov = vcovHC(mod_twfe, type = "HC1", cluster = "group"))
+
+vars_twfe <- rownames(test_twfe)[test_twfe[, 4] < 0.05]
+if (length(vars_twfe) < 2) vars_twfe <- rownames(test_twfe)[test_twfe[, 4] < 0.10]
+
+lista_set <- list(
+  "1. Tutte (21 var.)" = list(
+    tr = X_train_std,
+    te = X_test_std
+  ),
+  "2. PLS-VIP > 1" = list(
+    tr = X_train_std[, vars_pls_vip, drop = FALSE],
+    te = X_test_std[, vars_pls_vip, drop = FALSE]
+  ),
+  "3. Lasso (1-SE)" = list(
+    tr = X_train_std[, vars_lasso, drop = FALSE],
+    te = X_test_std[, vars_lasso, drop = FALSE]
+  ),
+  "4. Econometria (TWFE)" = list(
+    tr = X_train_std[, vars_twfe, drop = FALSE],
+    te = X_test_std[, vars_twfe, drop = FALSE]
+  )
+)
+
+tab_selezione <- data.frame(
+  Criterio = c(
+    "1. Tutte le variabili",
+    sprintf("2. PLS-VIP > 1 (H* = %d comp.)", ncomp_1se),
+    "3. Lasso (Regola 1-SE)",
+    "4. Econometria TWFE (p < 0.05)"
+  ),
+  N_Var = c(
+    length(regressori_21),
+    length(vars_pls_vip),
+    length(vars_lasso),
+    length(vars_twfe)
+  ),
+  Variabili_Selezionate = c(
+    "Tutti i 21 regressori strutturali validati",
+    paste(vars_pls_vip, collapse = ", "),
+    paste(vars_lasso, collapse = ", "),
+    paste(vars_twfe, collapse = ", ")
+  ),
+  row.names = NULL
+)
+
+kable(
+  tab_selezione,
+  col.names = c("Criterio di Selezione", "p", "Regressori Inclusi (stimati su n_train = 324)"),
+  row.names = FALSE,
+  booktabs = TRUE,
+  longtable = TRUE,
+  caption = "Riepilogo dei quattro insiemi di variabili esplicative costruiti sul solo campione di addestramento"
+)
+```
+
+# Architetture Predittive e Metriche di Valutazione
+
+Incrociando i quattro insiemi di covariate con **quattro architetture predittive**, si ottiene una griglia sperimentale completa di $4 \times 4 = 16$ specificazioni:
+
+1. **Regressione Lineare Multipla (OLS — *Baseline*):** Modello parametrico lineare additivo $\hat{y}_i = \hat{\beta}_0 + \mathbf{z}_i'\hat{\boldsymbol{\beta}}$, che assume effetti marginali costanti e assenza di interazioni.
+2. **Ridge Regression (Penalizzazione $L_2$):** Minimizza la somma dei quadrati dei residui soggetta al vincolo quadratico $\lambda \sum_{j=1}^p \beta_j^2$, con parametro $\lambda$ selezionato via *10-fold Cross-Validation* (`lambda.min`). Il confronto diretto tra OLS e Ridge svolge una precisa funzione diagnostica: qualora l'OLS soffrisse di elevata varianza per multicollinearità residua, la Ridge migliorerebbe sensibilmente l'errore fuori campione; prestazioni analoghe attestano invece che il limite dei modelli lineari risiede nella **forma funzionale lineare** stessa.
+3. **Random Forest (`ranger`):** Ensemble non parametrico basato sul *bagging* di $B = 500$ alberi decisionali decorrelati (`mtry = floor(p/3)`, dimensione minima dei nodi terminali `min.node.size = 5`). Partizionando ricorsivamente lo spazio delle covariate tramite soglie ortogonali, l'algoritmo cattura non linearità, effetti soglia e interazioni congiunte tra indicatori economici e demografici. Sul training set viene riportata la previsione interna *Out-of-Bag* (OOB).
+4. **Deep Learning — Rete Neurale *Multi-Layer Perceptron* (MLP):** Architettura *feed-forward* implementata in `torch` con tre strati nascosti a dimensione decrescente ($p_{\text{in}} \to 32 \to 16 \to 8 \to 1$) e attivazioni non lineari tangente iperbolica ($\tanh$). Per contenere il rischio di *overfitting* su $n_{\text{train}} = 324$ osservazioni, l'addestramento integra quattro meccanismi di regolarizzazione: (i) standardizzazione anche del target `tfr_tot` sul solo training set; (ii) strati di *Dropout* ($p = 0.25$ e $p = 0.20$); (iii) decadimento dei pesi (*weight decay* $L_2 = 10^{-2}$) nell'ottimizzatore Adam (`lr = 0.003`); (iv) *Early Stopping* con pazienza di $40$ epoche su una partizione interna di validazione pari al $15\%$ del training set.
+
+La capacità predittiva viene valutata tramite l'errore quadratico medio ($\text{RMSE}$), l'errore assoluto medio ($\text{MAE}$) e il coefficiente di determinazione fuori campione ($R^2_{\text{test}}$):
+
+$$\text{RMSE}_{\text{test}} = \sqrt{\frac{1}{n_{\text{test}}} \sum_{i \in \mathcal{D}_{\text{test}}} (y_i - \hat{y}_i)^2}, \qquad \text{MAE}_{\text{test}} = \frac{1}{n_{\text{test}}} \sum_{i \in \mathcal{D}_{\text{test}}} |y_i - \hat{y}_i|, \qquad R^2_{\text{test}} = 1 - \frac{\sum_{i \in \mathcal{D}_{\text{test}}} (y_i - \hat{y}_i)^2}{\sum_{i \in \mathcal{D}_{\text{test}}} (y_i - \bar{y}_{\text{test}})^2}$$
+
+```{r stima-griglia-16-modelli}
+calcola_metriche <- function(y_tr_real, y_tr_pred, y_te_real, y_te_pred) {
+  rmse_tr <- sqrt(mean((y_tr_real - y_tr_pred)^2))
+  r2_tr   <- 1 - sum((y_tr_real - y_tr_pred)^2) / sum((y_tr_real - mean(y_tr_real))^2)
+  rmse_te <- sqrt(mean((y_te_real - y_te_pred)^2))
+  mae_te  <- mean(abs(y_te_real - y_te_pred))
+  r2_te   <- 1 - sum((y_te_real - y_te_pred)^2) / sum((y_te_real - mean(y_te_real))^2)
+  
+  c(
+    RMSE_Train = round(rmse_tr, 4),
+    R2_Train   = round(r2_tr, 4),
+    RMSE_Test  = round(rmse_te, 4),
+    MAE_Test   = round(mae_te, 4),
+    R2_Test    = round(r2_te, 4)
+  )
+}
+
+addestra_mlp <- function(X_tr, y_tr, X_te, epochs = 400, lr = 0.003) {
+  torch_manual_seed(42)
+  set.seed(42)
+  
+  mu_x   <- colMeans(X_tr)
+  sd_x   <- apply(X_tr, 2, sd)
+  X_tr_s <- scale(X_tr, center = mu_x, scale = sd_x)
+  X_te_s <- scale(X_te, center = mu_x, scale = sd_x)
+  
+  mu_y   <- mean(y_tr)
+  sd_y   <- sd(y_tr)
+  y_tr_s <- (y_tr - mu_y) / sd_y
+  
+  n_tr    <- nrow(X_tr_s)
+  idx_val <- sample(seq_len(n_tr), size = floor(0.15 * n_tr))
+  
+  x_all_tr_t <- torch_tensor(X_tr_s, dtype = torch_float())
+  x_train_t  <- torch_tensor(X_tr_s[-idx_val, , drop = FALSE], dtype = torch_float())
+  y_train_t  <- torch_tensor(matrix(y_tr_s[-idx_val], ncol = 1), dtype = torch_float())
+  x_val_t    <- torch_tensor(X_tr_s[idx_val, , drop = FALSE], dtype = torch_float())
+  y_val_t    <- torch_tensor(matrix(y_tr_s[idx_val], ncol = 1), dtype = torch_float())
+  x_test_t   <- torch_tensor(X_te_s, dtype = torch_float())
+  
+  p_in <- ncol(X_tr_s)
+  
+  rete <- nn_module(
+    initialize = function(d_in) {
+      self$fc1   <- nn_linear(d_in, 32)
+      self$drop1 <- nn_dropout(p = 0.25)
+      self$fc2   <- nn_linear(32, 16)
+      self$drop2 <- nn_dropout(p = 0.20)
+      self$fc3   <- nn_linear(16, 8)
+      self$out   <- nn_linear(8, 1)
+    },
+    forward = function(x) {
+      x <- torch_tanh(self$fc1(x))
+      x <- self$drop1(x)
+      x <- torch_tanh(self$fc2(x))
+      x <- self$drop2(x)
+      x <- torch_tanh(self$fc3(x))
+      self$out(x)
+    }
+  )
+  
+  modello       <- rete(p_in)
+  ottimizzatore <- optim_adam(modello$parameters, lr = lr, weight_decay = 1e-2)
+  loss_fn       <- nn_mse_loss()
+  
+  miglior_val_loss <- Inf
+  migliori_pesi    <- NULL
+  pazienza         <- 0
+  
+  for (ep in seq_len(epochs)) {
+    modello$train()
+    ottimizzatore$zero_grad()
+    pred_tr <- modello(x_train_t)
+    loss_tr <- loss_fn(pred_tr, y_train_t)
+    loss_tr$backward()
+    ottimizzatore$step()
+    
+    modello$eval()
+    with_no_grad({
+      pred_val <- modello(x_val_t)
+      val_loss <- as.numeric(loss_fn(pred_val, y_val_t)$item())
+    })
+    
+    if (val_loss < miglior_val_loss - 1e-5) {
+      miglior_val_loss <- val_loss
+      migliori_pesi    <- lapply(modello$state_dict(), function(t) t$clone())
+      pazienza         <- 0
+    } else {
+      pazienza <- pazienza + 1
+      if (pazienza >= 40) break
+    }
+  }
+  
+  if (!is.null(migliori_pesi)) modello$load_state_dict(migliori_pesi)
+  
+  modello$eval()
+  with_no_grad({
+    pred_tr_s <- as.numeric(modello(x_all_tr_t)$cpu())
+    pred_te_s <- as.numeric(modello(x_test_t)$cpu())
+  })
+  
+  list(
+    train = pred_tr_s * sd_y + mu_y,
+    test  = pred_te_s * sd_y + mu_y
+  )
+}
+
+risultati <- list()
+residui_list <- list()
+k <- 1
+
+for (nome_set in names(lista_set)) {
+  X_tr <- lista_set[[nome_set]]$tr
+  X_te <- lista_set[[nome_set]]$te
+  
+  df_tr_mod <- as.data.frame(X_tr)
+  df_tr_mod$tfr_tot <- y_train
+  df_te_mod <- as.data.frame(X_te)
+  
+  # 1. OLS
+  fit_lm     <- lm(tfr_tot ~ ., data = df_tr_mod)
+  pred_lm_te <- as.numeric(predict(fit_lm, newdata = df_te_mod))
+  m_lm       <- calcola_metriche(y_train, as.numeric(predict(fit_lm, newdata = df_tr_mod)), y_test, pred_lm_te)
+  risultati[[k]] <- data.frame(
+    Set_Variabili = nome_set, N_Feature = ncol(X_tr),
+    Modello = "1. Regressione Lineare (OLS)", as.list(m_lm)
+  )
+  residui_list[[k]] <- data.frame(
+    Set_Variabili = nome_set,
+    Modello       = "1. Regressione Lineare (OLS)",
+    Osservato     = y_test,
+    Predetto      = pred_lm_te,
+    Residuo       = y_test - pred_lm_te
+  )
+  k <- k + 1
+  
+  # 2. Ridge Regression
+  set.seed(42)
+  fit_ridge     <- cv.glmnet(as.matrix(X_tr), y_train, alpha = 0)
+  pred_ridge_te <- as.numeric(predict(fit_ridge, newx = as.matrix(X_te), s = "lambda.min"))
+  m_ridge       <- calcola_metriche(
+    y_train, as.numeric(predict(fit_ridge, newx = as.matrix(X_tr), s = "lambda.min")),
+    y_test,  pred_ridge_te
+  )
+  risultati[[k]] <- data.frame(
+    Set_Variabili = nome_set, N_Feature = ncol(X_tr),
+    Modello = "2. Ridge Regression (L2)", as.list(m_ridge)
+  )
+  residui_list[[k]] <- data.frame(
+    Set_Variabili = nome_set,
+    Modello       = "2. Ridge Regression (L2)",
+    Osservato     = y_test,
+    Predetto      = pred_ridge_te,
+    Residuo       = y_test - pred_ridge_te
+  )
+  k <- k + 1
+  
+  # 3. Random Forest
+  fit_rf <- ranger(
+    tfr_tot ~ ., data = df_tr_mod, num.trees = 500,
+    mtry = max(1, floor(ncol(X_tr) / 3)), min.node.size = 5, seed = 42
+  )
+  pred_rf_te <- as.numeric(predict(fit_rf, data = df_te_mod)$predictions)
+  m_rf       <- calcola_metriche(y_train, fit_rf$predictions, y_test, pred_rf_te)
+  risultati[[k]] <- data.frame(
+    Set_Variabili = nome_set, N_Feature = ncol(X_tr),
+    Modello = "3. Random Forest", as.list(m_rf)
+  )
+  residui_list[[k]] <- data.frame(
+    Set_Variabili = nome_set,
+    Modello       = "3. Random Forest",
+    Osservato     = y_test,
+    Predetto      = pred_rf_te,
+    Residuo       = y_test - pred_rf_te
+  )
+  k <- k + 1
+  
+  # 4. Deep Learning (MLP)
+  out_dl <- addestra_mlp(X_tr, y_train, X_te)
+  m_dl   <- calcola_metriche(y_train, out_dl$train, y_test, out_dl$test)
+  risultati[[k]] <- data.frame(
+    Set_Variabili = nome_set, N_Feature = ncol(X_tr),
+    Modello = "4. Deep Learning (MLP)", as.list(m_dl)
+  )
+  residui_list[[k]] <- data.frame(
+    Set_Variabili = nome_set,
+    Modello       = "4. Deep Learning (MLP)",
+    Osservato     = y_test,
+    Predetto      = out_dl$test,
+    Residuo       = y_test - out_dl$test
+  )
+  k <- k + 1
+}
+
+tabella_finale <- bind_rows(risultati)
+rownames(tabella_finale) <- NULL
+
+df_residui_16 <- bind_rows(residui_list)
+rownames(df_residui_16) <- NULL
+
+write.csv(tabella_finale, "tabella_risultati_ml_tfr.csv", row.names = FALSE)
+```
+
+# Risultati Empirici e Discussione
+
+## Confronto delle Prestazioni Out-of-Sample
+
+La Tabella 2 e la Figura 1 riportano i risultati completi delle $16$ combinazioni raggruppate per criterio di selezione delle variabili e ordinate secondo la sequenza fissa dei quattro algoritmi (evidenziando in grassetto il modello migliore all'interno di ciascun sottoinsieme). L'analisi comparativa restituisce quattro evidenze empiriche nette:
+
+1. **Dominanza sistematica delle architetture non lineari:** A parità di insieme informativo, l'ordinamento degli algoritmi rimane invariato in tutti e quattro i sottoinsiemi: **Random Forest > Deep Learning (MLP) > OLS $\approx$ Ridge Regression**. È particolarmente significativo notare che il Random Forest addestrato sulle sole $4$ variabili significative del modello econometrico TWFE ($\text{RMSE}_{\text{test}} = 0.1073$, $R^2_{\text{test}} = 0.7048$) supera nettamente sia l'OLS ($0.1333$, $R^2_{\text{test}} = 0.5442$) sia la Ridge Regression ($0.1363$, $R^2_{\text{test}} = 0.5234$) stimati sull'intero insieme delle $21$ covariate.
+2. **Esclusione della collinearità come causa del divario (OLS contro Ridge):** Su tutti i set di variabili, la Ridge Regression restituisce errori di test pressoché identici — e marginalmente superiori di pochi decimillesimi — rispetto ai minimi quadrati ordinari. Ciò conferma che lo screening VIF preliminare aveva già neutralizzato le collinearità patologiche e che il margine guadagnato dagli algoritmi non lineari non dipende da instabilità numerica delle stime lineari, bensì dalla natura intrinsecamente non lineare, asimmetrica e interattiva delle determinanti della natalità.
+3. **Configurazione ottima assoluta e compromesso parsimonioso:** La migliore accuratezza predittiva in assoluto è raggiunta dal **Random Forest addestrato sul sottoinsieme Lasso (regola 1-SE)** composto da $16$ variabili ($\text{RMSE}_{\text{test}} = 0.0819$, $\text{MAE}_{\text{test}} = 0.0595$ figli per donna, $R^2_{\text{test}} = 0.8279$), virtualmente equivalente al Random Forest sull'intero set di $21$ variabili ($\text{RMSE}_{\text{test}} = 0.0825$, $R^2_{\text{test}} = 0.8254$). Lo scarto minimo tra l'errore interno *Out-of-Bag* ($\text{RMSE}_{\text{train}} = 0.0808$) e l'errore sul test set ($0.0819$) esclude inoltre la presenza di *overfitting*. Il criterio **PLS-VIP > 1** offre invece il miglior equilibrio tra sintesi e capacità predittiva: riducendo del $57\%$ il numero di regressori (da $21$ a $9$), conserva comunque un $R^2_{\text{test}}$ pari a $0.7717$ ($\text{RMSE}_{\text{test}} = 0.0943$).
+4. **Ruolo del Deep Learning su campioni tabellari macroeconomici:** La rete neurale MLP si colloca stabilmente al secondo posto ($\text{RMSE}_{\text{test}} = 0.1105$, $R^2_{\text{test}} = 0.6870$ su $21$ variabili; $0.1119$ su Lasso 1-SE), migliorando i modelli lineari ma restando distante dal Random Forest. Tale risultato è pienamente coerente con la letteratura statistica sui dati tabellari: su campioni macroeconomici di dimensioni contenute ($n_{\text{train}} = 324$) caratterizzati da effetti soglia, gli ensemble basati su alberi decisionali risultano strutturalmente più efficienti e meno sensibili alla varianza campionaria rispetto alle reti neurali profonde.
+
+```{r tabella-risultati-ml}
+tab_display <- data.frame(
+  Set_Variabili = as.character(tabella_finale$Set_Variabili),
+  N_Feature     = as.character(tabella_finale$N_Feature),
+  Modello       = as.character(tabella_finale$Modello),
+  RMSE_Train    = sprintf("%.4f", tabella_finale$RMSE_Train),
+  R2_Train      = sprintf("%.4f", tabella_finale$R2_Train),
+  RMSE_Test     = sprintf("%.4f", tabella_finale$RMSE_Test),
+  MAE_Test      = sprintf("%.4f", tabella_finale$MAE_Test),
+  R2_Test       = sprintf("%.4f", tabella_finale$R2_Test),
+  stringsAsFactors = FALSE
+)
+
+is_latex <- knitr::is_latex_output()
+
+for (s in unique(tabella_finale$Set_Variabili)) {
+  idx_set  <- which(tabella_finale$Set_Variabili == s)
+  idx_best <- idx_set[which.min(tabella_finale$RMSE_Test[idx_set])]
+  if (is_latex) {
+    tab_display[idx_best, ] <- sprintf("\\textbf{%s}", tab_display[idx_best, ])
+  } else {
+    tab_display[idx_best, ] <- sprintf("<strong>%s</strong>", tab_display[idx_best, ])
+  }
+}
+
+kable(
+  tab_display,
+  col.names = c(
+    "Set di Variabili", "p", "Algoritmo",
+    "RMSE Train", "R2 Train", "RMSE Test", "MAE Test", "R2 Test"
+  ),
+  row.names = FALSE,
+  booktabs = TRUE,
+  escape = FALSE,
+  linesep = c("", "", "", "\\addlinespace"),
+  align = c("l", "c", "l", "r", "r", "r", "r", "r"),
+  caption = "Confronto delle prestazioni predittive su tfr\\_tot per criterio di selezione e algoritmo (n\\_train = 324, n\\_test = 82; in grassetto il modello migliore per ciascun set di variabili)"
+)
+```
+
+```{r fig-confronto-rmse, fig.width=10.5, fig.height=5.6, fig.cap="Errore quadratico medio sul campione di test (RMSE Test) al variare del set di variabili e dell'algoritmo"}
+grafico_ml <- ggplot(tabella_finale, aes(x = Set_Variabili, y = RMSE_Test, fill = Modello)) +
+  geom_col(position = position_dodge(width = 0.78), width = 0.68) +
+  geom_text(
+    aes(label = sprintf("%.3f", RMSE_Test)),
+    position = position_dodge(width = 0.78),
+    angle = 90,
+    hjust = -0.15,
+    size = 2.8,
+    fontface = "bold"
+  ) +
+  scale_fill_manual(values = c(
+    "1. Regressione Lineare (OLS)" = "#BDBDBD",
+    "2. Ridge Regression (L2)"     = "#525252",
+    "3. Random Forest"             = "#2166AC",
+    "4. Deep Learning (MLP)"       = "#B2182B"
+  )) +
+  scale_y_continuous(limits = c(0, max(tabella_finale$RMSE_Test) * 1.24)) +
+  labs(
+    x = "Set di Variabili in Ingresso",
+    y = "RMSE sul Test Set (più basso = migliore)",
+    fill = "Algoritmo"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+
+print(grafico_ml)
+ggsave("confronto_modelli_ml_tfr.png", plot = grafico_ml, width = 10.5, height = 5.6, dpi = 300, bg = "white")
+```
+
+## Diagnostica dei Residui Out-of-Sample sui 16 Modelli
+
+La Figura 2 mostra la distribuzione dei residui fuori campione ($\hat{e}_i = y_i - \hat{y}_i$) rispetto ai valori predetti su tutte e $16$ le combinazioni della griglia sperimentale ($n_{\text{test}} = 82$). Il confronto visivo lungo le colonne conferma in modo immediato la drastica contrazione della dispersione verticale nella colonna del **Random Forest**, dove i residui restano concentrati entro una fascia ristretta e simmetrica attorno allo zero senza evidenze di eteroschedasticità o distorsione sistematica agli estremi della distribuzione.
+
+```{r fig-residui-16-modelli, fig.width=11.5, fig.height=8.5, fig.cap="Diagnostica dei residui out-of-sample (Osservato - Predetto) contro valori predetti su tutti e 16 i modelli (Test Set, n = 82)"}
+grafico_residui <- ggplot(df_residui_16, aes(x = Predetto, y = Residuo, color = Modello)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey35", linewidth = 0.7) +
+  geom_point(alpha = 0.72, size = 1.9, show.legend = FALSE) +
+  facet_grid(Set_Variabili ~ Modello) +
+  scale_color_manual(values = c(
+    "1. Regressione Lineare (OLS)" = "#737373",
+    "2. Ridge Regression (L2)"     = "#252525",
+    "3. Random Forest"             = "#2166AC",
+    "4. Deep Learning (MLP)"       = "#B2182B"
+  )) +
+  labs(
+    x = "TFR Predetto sul Test Set",
+    y = "Residuo (Osservato - Predetto)"
+  ) +
+  theme_minimal(base_size = 10.5) +
+  theme(
+    strip.text.x = element_text(size = 8.5, face = "bold"),
+    strip.text.y = element_text(size = 8.2, face = "bold"),
+    panel.border = element_rect(color = "grey85", fill = NA, linewidth = 0.5)
+  )
+
+print(grafico_residui)
+ggsave("residui_16_modelli_tfr.png", plot = grafico_residui, width = 11.5, height = 8.5, dpi = 300, bg = "white")
+```
+
+## Aderenza delle Previsioni Out-of-Sample: Lineare contro Non Lineare
+
+La Figura 3 visualizza direttamente la dispersione tra i valori osservati di `tfr_tot` nel campione di verifica ($n_{\text{test}} = 82$) e le previsioni generate dal miglior modello parametrico lineare (**OLS su 21 variabili**, $R^2_{\text{test}} = 0.5442$) rispetto al miglior modello non lineare (**Random Forest su Lasso 1-SE**, $R^2_{\text{test}} = 0.8279$). L'addensamento nettamente più stretto dei punti attorno alla bisettrice a $45^\circ$ conferma la capacità dell'architettura basata su alberi decisionali di catturare sia i regimi europei a fecondità più elevata sia quelli a bassa fecondità senza distorsioni sistematiche agli estremi della distribuzione.
+
+```{r fig-observed-fitted-test, fig.width=10, fig.height=4.8, fig.cap="TFR osservato contro TFR predetto sul Test Set (n = 82): confronto tra OLS (21 variabili) e Random Forest (Lasso 1-SE)"}
+sub_ols <- df_residui_16[df_residui_16$Set_Variabili == "1. Tutte (21 var.)" &
+                         df_residui_16$Modello == "1. Regressione Lineare (OLS)", ]
+sub_rf  <- df_residui_16[df_residui_16$Set_Variabili == "3. Lasso (1-SE)" &
+                         df_residui_16$Modello == "3. Random Forest", ]
+
+df_fit_test <- rbind(
+  data.frame(
+    Modello   = "OLS — Tutte le 21 variabili (R2 Test = 0.544)",
+    Osservato = sub_ols$Osservato,
+    Predetto  = sub_ols$Predetto
+  ),
+  data.frame(
+    Modello   = "Random Forest — Lasso 1-SE, 16 var. (R2 Test = 0.828)",
+    Osservato = sub_rf$Osservato,
+    Predetto  = sub_rf$Predetto
+  )
+)
+
+ggplot(df_fit_test, aes(x = Predetto, y = Osservato, color = Modello)) +
+  geom_abline(intercept = 0, slope = 1, linetype = "dashed", color = "grey40", linewidth = 0.8) +
+  geom_point(alpha = 0.75, size = 2.4, show.legend = FALSE) +
+  facet_wrap(~ Modello) +
+  scale_color_manual(values = c(
+    "OLS — Tutte le 21 variabili (R2 Test = 0.544)"            = "#525252",
+    "Random Forest — Lasso 1-SE, 16 var. (R2 Test = 0.828)"    = "#2166AC"
+  )) +
+  labs(
+    x = "TFR Predetto Fuori Campione",
+    y = "TFR Osservato (Test Set)"
+  ) +
+  theme_minimal() +
+  theme(strip.text = element_text(size = 9.5, face = "bold"))
+```

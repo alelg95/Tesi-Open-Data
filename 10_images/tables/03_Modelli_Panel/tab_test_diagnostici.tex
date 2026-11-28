@@ -1,0 +1,19 @@
+\begin{table}
+
+\caption{\label{tab:test_diagnostici}Test formali di specificazione panel e diagnostica dei residui}
+\centering
+\begin{tabular}[t]{lrl}
+\toprule
+Test & Statistica & P\_value\\
+\midrule
+Test F effetti fissi individuali (FE vs Pooled OLS) & 18.296 & < 1e-04\\
+Test F effetti fissi temporali (TWFE vs One-Way FE) & 4.869 & < 1e-04\\
+Test di Hausman (One-Way FE vs Random Effects) & 40.474 & 0.00651\\
+Correlazione seriale Breusch-Godfrey / Wooldridge (TWFE) & 185.775 & < 1e-04\\
+Dipendenza trasversale Pesaran CD (One-Way FE) & 7.072 & < 1e-04\\
+\addlinespace
+Dipendenza trasversale Pesaran CD (Two-Way FE) & -2.416 & 0.01570\\
+Eteroschedasticità Breusch-Pagan studentizzato & 54.637 & < 1e-04\\
+\bottomrule
+\end{tabular}
+\end{table}

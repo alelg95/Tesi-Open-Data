@@ -1,0 +1,741 @@
+% Options for packages loaded elsewhere
+\PassOptionsToPackage{unicode}{hyperref}
+\PassOptionsToPackage{hyphens}{url}
+\documentclass[
+]{article}
+\usepackage{xcolor}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\setcounter{secnumdepth}{5}
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{textcomp} % provide euro and other symbols
+\else % if luatex or xetex
+  \usepackage{unicode-math} % this also loads fontspec
+  \defaultfontfeatures{Scale=MatchLowercase}
+  \defaultfontfeatures[\rmfamily]{Ligatures=TeX,Scale=1}
+\fi
+\usepackage{lmodern}
+\ifPDFTeX\else
+  % xetex/luatex font selection
+\fi
+% Use upquote if available, for straight quotes in verbatim environments
+\IfFileExists{upquote.sty}{\usepackage{upquote}}{}
+\IfFileExists{microtype.sty}{% use microtype if available
+  \usepackage[]{microtype}
+  \UseMicrotypeSet[protrusion]{basicmath} % disable protrusion for tt fonts
+}{}
+\makeatletter
+\@ifundefined{KOMAClassName}{% if non-KOMA class
+  \IfFileExists{parskip.sty}{%
+    \usepackage{parskip}
+  }{% else
+    \setlength{\parindent}{0pt}
+    \setlength{\parskip}{6pt plus 2pt minus 1pt}}
+}{% if KOMA class
+  \KOMAoptions{parskip=half}}
+\makeatother
+\usepackage{longtable,booktabs,array}
+\newcounter{none} % for unnumbered tables
+\usepackage{calc} % for calculating minipage widths
+% Correct order of tables after \paragraph or \subparagraph
+\usepackage{etoolbox}
+\makeatletter
+\patchcmd\longtable{\par}{\if@noskipsec\mbox{}\fi\par}{}{}
+\makeatother
+% Allow footnotes in longtable head/foot
+\IfFileExists{footnotehyper.sty}{\usepackage{footnotehyper}}{\usepackage{footnote}}
+\makesavenoteenv{longtable}
+\usepackage{graphicx}
+\makeatletter
+\newsavebox\pandoc@box
+\newcommand*\pandocbounded[1]{% scales image to fit in text height/width
+  \sbox\pandoc@box{#1}%
+  \Gscale@div\@tempa{\textheight}{\dimexpr\ht\pandoc@box+\dp\pandoc@box\relax}%
+  \Gscale@div\@tempb{\linewidth}{\wd\pandoc@box}%
+  \ifdim\@tempb\p@<\@tempa\p@\let\@tempa\@tempb\fi% select the smaller of both
+  \ifdim\@tempa\p@<\p@\scalebox{\@tempa}{\usebox\pandoc@box}%
+  \else\usebox{\pandoc@box}%
+  \fi%
+}
+% Set default figure placement to htbp
+\def\fps@figure{htbp}
+\makeatother
+\setlength{\emergencystretch}{3em} % prevent overfull lines
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{bookmark}
+\IfFileExists{xurl.sty}{\usepackage{xurl}}{} % add URL line breaks if available
+\urlstyle{same}
+% fallback for those not using the hyperref driver hyperxmp:
+\makeatletter
+\@ifundefined{xmpquote}{\newcommand{\xmpquote}[1]{#1}}{}
+\makeatother
+\hypersetup{
+  pdftitle={Costruzione e Documentazione del Dataset Panel sulla Fecondità in Europa (2010--2023)},
+  pdfauthor={Alessandro La Gamba},
+  hidelinks,
+  pdfcreator={LaTeX via pandoc}}
+
+\title{Costruzione e Documentazione del Dataset Panel sulla Fecondità in
+Europa (2010--2023)}
+\author{Alessandro La Gamba}
+\date{2026-11-19}
+
+\begin{document}
+\maketitle
+
+{
+\setcounter{tocdepth}{2}
+\tableofcontents
+}
+\section{Fonti Open Data e Scaricamento
+Programmatico}\label{fonti-open-data-e-scaricamento-programmatico}
+
+Per costruire un panel comparabile su più Paesi europei, la prima scelta
+di fondo è stata quella di appoggiarsi interamente ai database ufficiali
+di \textbf{Eurostat} (il sistema statistico dell'Unione Europea).
+Raccogliere i singoli indicatori dai rispettivi istituti nazionali
+(ISTAT, INSEE, Destatis, ecc.) avrebbe infatti creato problemi seri di
+omogeneità, perché ogni Paese adotta spesso definizioni diverse per il
+reddito disponibile, la composizione dei nuclei familiari o le voci di
+spesa sociale. Eurostat applica invece regolamenti
+statistico-metodologici comuni a tutti gli Stati membri e ai Paesi EFTA
+associati --- come le indagini \textbf{EU-SILC} (reddito e condizioni
+abitative) ed \textbf{EU-LFS} (mercato del lavoro), l'indice armonizzato
+dei prezzi \textbf{HICP} e le classificazioni di finanza pubblica
+\textbf{COFOG} ed \textbf{ESSPROS} --- garantendo che ogni variabile
+misuri esattamente lo stesso fenomeno in tutti i Paesi e in tutti gli
+anni.
+
+Dal punto di vista pratico e legale, inoltre, tutti i dataset Eurostat
+sono \textbf{Open Data} pubblici rilasciati sotto licenza
+\textbf{Creative Commons Attribution 4.0 International (CC BY 4.0)}. Non
+ci sono vincoli proprietari né limiti di riservatezza: chiunque può
+ispezionare i metadati originali, verificare i filtri applicati e
+replicare l'intero lavoro.
+
+Per evitare di scaricare decine di file CSV o Excel a mano ---
+un'operazione lenta e soggetta a errori di trascrizione ---
+l'acquisizione è stata automatizzata direttamente in R tramite la
+libreria \textbf{\texttt{eurostat}}. Questo pacchetto interroga via API
+i flussi \textbf{SDMX} (\emph{Statistical Data and Metadata eXchange})
+di Eurostat attraverso la funzione \texttt{get\_eurostat()}, scaricando
+in memoria le tabelle grezze già decodificate. In questo modo ogni serie
+storica nel dataset è tracciata in modo univoco dal codice della tabella
+Eurostat e dai relativi filtri dimensionali (sesso, fascia d'età, unità
+di misura).
+
+\section{Perimetro Geografico e Orizzonte
+Temporale}\label{perimetro-geografico-e-orizzonte-temporale}
+
+Il dataset finale è un panel bilanciato da \textbf{\(406\)
+osservazioni}, ottenuto incrociando \textbf{\(N = 29\) Paesi} su
+\textbf{\(T = 14\) anni}:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Scelta dei Paesi (\(N = 29\)):} Il campione comprende tutti i
+  \textbf{27 Stati membri dell'Unione Europea} (\texttt{AT},
+  \texttt{BE}, \texttt{BG}, \texttt{CY}, \texttt{CZ}, \texttt{DE},
+  \texttt{DK}, \texttt{EE}, \texttt{EL}, \texttt{ES}, \texttt{FI},
+  \texttt{FR}, \texttt{HR}, \texttt{HU}, \texttt{IE}, \texttt{IT},
+  \texttt{LT}, \texttt{LU}, \texttt{LV}, \texttt{MT}, \texttt{NL},
+  \texttt{PL}, \texttt{PT}, \texttt{RO}, \texttt{SE}, \texttt{SI},
+  \texttt{SK}) più \textbf{Norvegia (\texttt{NO})} e \textbf{Svizzera
+  (\texttt{CH})}. Questi due Paesi EFTA partecipano regolarmente alle
+  rilevazioni armonizzate Eurostat e permettono di includere
+  nell'analisi due economie ad alto reddito con sistemi di welfare ben
+  distinti. Il Regno Unito è stato invece escluso perché, dopo la
+  Brexit, ha interrotto la trasmissione sistematica delle serie
+  armonizzate a Eurostat dal 2020 in poi.
+\item
+  \textbf{Scelta degli anni (\(2010\text{--}2023\), \(T = 14\)):} La
+  finestra parte dal \textbf{2010}, subito dopo lo shock iniziale della
+  crisi finanziaria del 2008--2009, e arriva fino al \textbf{2023},
+  coprendo così la crisi dei debiti sovrani, la fase di stabilizzazione
+  2015--2019, la pandemia da COVID-19 (2020--2021) e la fiammata
+  inflazionistica del 2022--2023. L'anno \textbf{2024} è stato lasciato
+  fuori perché, al momento dell'estrazione, molte serie nazionali
+  risultavano ancora provvisorie o incomplete, soprattutto nelle
+  rilevazioni sociali e sui conti pubblici.
+\end{itemize}
+
+\section{Scelta delle Variabili e Razionale
+Economico}\label{scelta-delle-variabili-e-razionale-economico}
+
+Partendo dalla letteratura demografica ed economica sulla natalità in
+Europa, sono state selezionate \textbf{27 variabili} (\(25\) scaricate
+direttamente da Eurostat e \(2\) costruite algebricamente), suddivise in
+cinque aree tematiche.
+
+\subsection{Demografia, Ordine di Nascita e Struttura
+Familiare}\label{demografia-ordine-di-nascita-e-struttura-familiare}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{\texttt{tfr\_tot} --- Tasso di Fecondità Totale (TFT):} Numero
+  medio di figli per donna in età feconda (15--49 anni) calcolato in
+  base ai tassi specifici di fecondità dell'anno (\emph{Eurostat:
+  \texttt{demo\_find}, \texttt{TOTFERRT}}). È la variabile dipendente
+  principale dell'analisi.
+\item
+  \textbf{\texttt{quota\_primo\_figlio} e
+  \texttt{quota\_secondo\_figlio} --- Quota dei nati per ordine di
+  nascita:} Percentuale dei nati vivi di primo ordine
+  (\texttt{LBIRTHR1PC}) e di secondo ordine (\texttt{LBIRTHR2PC}) sul
+  totale dei nati vivi nell'anno (\emph{Eurostat: \texttt{demo\_find}}).
+  Servono a distinguere tra chi decide di avere il primo figlio e chi
+  decide di allargare ulteriormente la famiglia.
+\item
+  \textbf{\texttt{tfr\_1} e \texttt{tfr\_2} --- Tassi di Fecondità
+  specifici per ordine di nascita (variabili derivate):} Ottenuti
+  moltiplicando il TFR complessivo per le rispettive quote di nascita:
+  \[\text{TFR}_1 = \text{TFR}_{\text{tot}} \times \frac{\text{Quota Primo Figlio}}{100}, \qquad \text{TFR}_2 = \text{TFR}_{\text{tot}} \times \frac{\text{Quota Secondo Figlio}}{100}\]
+  Queste due variabili permettono di verificare se i vincoli economici e
+  abitativi pesano in modo diverso sul passaggio al primo figlio
+  rispetto al secondo.
+\item
+  \textbf{\texttt{eta\_primo\_figlio} --- Età media della madre al primo
+  parto:} Età media in anni delle donne alla nascita del primo figlio
+  (\emph{Eurostat: \texttt{demo\_find}, \texttt{AGEMOTH1}}). È
+  indispensabile per controllare il rinvio delle nascite
+  (\emph{postponement} o \emph{tempo effect}), che comprime i tassi
+  congiunturali di fecondità e riduce il tempo utile per eventuali figli
+  successivi.
+\item
+  \textbf{\texttt{tasso\_divorzi} --- Tasso grezzo di divorzialità:}
+  Numero di divorzi ogni \(1.000\) abitanti (\emph{Eurostat:
+  \texttt{demo\_ndivind}, \texttt{GDIVRT}}). Misura l'instabilità delle
+  unioni, che frena i progetti familiari e in particolare la transizione
+  al secondo figlio.
+\item
+  \textbf{\texttt{indice\_dipendenza\_anziani} --- Indice di dipendenza
+  degli anziani:} Rapporto percentuale tra popolazione con almeno 65
+  anni e popolazione in età attiva (15--64 anni) (\emph{Eurostat:
+  \texttt{demo\_pjanind}, \texttt{OLDDEP1}}). Riflette l'invecchiamento
+  demografico e la possibile concorrenza nella spesa pubblica tra
+  pensioni/sanità e politiche per la famiglia.
+\item
+  \textbf{\texttt{saldo\_migratorio\_tasso} --- Tasso grezzo di
+  migratorietà netta:} Differenza tra immigrati ed emigrati nell'anno
+  ogni \(1.000\) abitanti (\emph{Eurostat: \texttt{demo\_gind},
+  \texttt{CNMIGRATRT}}). Controlla per gli effetti sulla natalità dovuti
+  ai flussi migratori di popolazione giovane in età riproduttiva.
+\item
+  \textbf{\texttt{densita\_popolazione} --- Densità abitativa:} Numero
+  medio di abitanti per \(\text{km}^2\) (\emph{Eurostat:
+  \texttt{demo\_r\_d3dens}, \texttt{PER\_KM2}}). Misura il grado di
+  urbanizzazione e congestione, spesso associato a costi abitativi più
+  alti e nuclei familiari più piccoli.
+\end{itemize}
+
+\subsection{Reddito, Disuguaglianza e Condizioni
+Abitative}\label{reddito-disuguaglianza-e-condizioni-abitative}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{\texttt{gini} --- Indice di Gini:} Misura sintetica della
+  disuguaglianza dei redditi disponibili su scala \(0\text{--}100\)
+  (\emph{Eurostat: \texttt{ilc\_di12}, \texttt{age\ =\ TOTAL}}). Serve a
+  verificare se una maggiore concentrazione del reddito penalizza le
+  scelte riproduttive delle fasce medie e basse.
+\item
+  \textbf{\texttt{reddito\_mediano\_pps} --- Reddito disponibile
+  equivalente mediano in PPS:} Mediana del reddito disponibile familiare
+  corretto per la scala di equivalenza ed espresso in Standard di Potere
+  d'Acquisto (\emph{Eurostat: \texttt{ilc\_di03}, \texttt{MED\_E},
+  \texttt{PPS}}). Si è preferita la \textbf{mediana} alla media per
+  evitare che i redditi altissimi falsino il livello tipico delle
+  famiglie, e l'unità \textbf{PPS} per neutralizzare le differenze nel
+  costo della vita tra Paesi.
+\item
+  \textbf{\texttt{housing\_overburden} --- Sovraccarico dei costi
+  abitativi:} Percentuale della popolazione che vive in famiglie dove le
+  spese per l'abitazione (al netto dei sussidi) superano il \(40\%\) del
+  reddito disponibile (\emph{Eurostat: \texttt{ilc\_lvho07a},
+  \texttt{TOTAL}, \texttt{PC}}). Misura lo stress finanziario diretto
+  legato alla casa.
+\item
+  \textbf{\texttt{quota\_affitto} --- Incidenza delle famiglie in
+  affitto:} Percentuale della popolazione residente in abitazioni in
+  locazione (\emph{Eurostat: \texttt{ilc\_lvho02}, \texttt{RENT},
+  \texttt{PC}}). Cattura la struttura del mercato immobiliare e la
+  minore stabilità abitativa delle giovani coppie nei Paesi dove
+  l'accesso alla proprietà è più difficile.
+\item
+  \textbf{\texttt{sovraffollamento\_abitativo} --- Tasso di
+  sovraffollamento:} Percentuale della popolazione che vive in alloggi
+  senza un numero minimo di stanze adeguato alla composizione della
+  famiglia (\emph{Eurostat: \texttt{ilc\_lvho05a}, \texttt{TOTAL},
+  \texttt{PC}}). Misura un vincolo fisico concreto: senza una stanza in
+  più, molte coppie rinunciano al secondo figlio.
+\end{itemize}
+
+\subsection{Dinamica dei Prezzi}\label{dinamica-dei-prezzi}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{\texttt{inflazione\_hicp} --- Inflazione annua generale
+  (HICP):} Variazione percentuale media annua dell'Indice Armonizzato
+  dei Prezzi al Consumo (\emph{Eurostat: \texttt{prc\_hicp\_aind},
+  \texttt{CP00}, \texttt{RCH\_A\_AVG}}). Coglie l'erosione del potere
+  d'acquisto e l'incertezza economica, particolarmente forti nel
+  triennio 2021--2023.
+\item
+  \textbf{\texttt{inflazione\_affitti} --- Inflazione annua degli
+  affitti:} Variazione percentuale media annua dei canoni di locazione
+  effettivi per l'abitazione principale (\emph{Eurostat:
+  \texttt{prc\_hicp\_aind}, \texttt{CP041}, \texttt{RCH\_A\_AVG}}).
+  Isola il rincaro specifico dell'abitazione rispetto all'inflazione
+  generale.
+\end{itemize}
+
+\subsection{Mercato del Lavoro e
+Precarietà}\label{mercato-del-lavoro-e-precarietuxe0}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{\texttt{disocc\_femm} --- Tasso di disoccupazione femminile
+  (25--74 anni):} Percentuale di donne disoccupate sulla forza lavoro
+  femminile adulta (\emph{Eurostat: \texttt{une\_rt\_a},
+  \texttt{sex\ =\ F}, \texttt{age\ =\ Y25-74}, \texttt{PC\_ACT}}).
+  Misura l'incertezza reddituale e lavorativa diretta delle donne.
+\item
+  \textbf{\texttt{disocc\_giovanile} --- Tasso di disoccupazione
+  giovanile (15--29 anni):} Percentuale di disoccupati nella fascia
+  15--29 anni sulla forza lavoro giovanile (\emph{Eurostat:
+  \texttt{une\_rt\_a}, \texttt{sex\ =\ T}, \texttt{age\ =\ Y15-29},
+  \texttt{PC\_ACT}}). Coglie le difficoltà di ingresso nel mercato del
+  lavoro che ritardano l'uscita dalla famiglia d'origine.
+\item
+  \textbf{\texttt{occupazione\_femm\_25\_49} --- Tasso di occupazione
+  femminile in età feconda:} Percentuale di donne occupate tra 25 e 49
+  anni (\emph{Eurostat: \texttt{lfsa\_ergan}, \texttt{sex\ =\ F},
+  \texttt{age\ =\ Y25-49}, \texttt{PC}}). Permette di valutare se
+  l'occupazione femminile frena o sostiene la natalità a seconda dei
+  servizi di conciliazione disponibili.
+\item
+  \textbf{\texttt{contratti\_termine\_giovani} --- Lavoro temporaneo tra
+  i giovani:} Percentuale di lavoratori dipendenti tra 15 e 29 anni con
+  contratto a tempo determinato (\emph{Eurostat: \texttt{lfsa\_etpgan},
+  \texttt{sex\ =\ T}, \texttt{age\ =\ Y15-29}, \texttt{PC}}). Misura la
+  precarietà contrattuale proprio nella fascia d'età in cui si formano
+  le nuove famiglie.
+\item
+  \textbf{\texttt{gender\_pay\_gap} --- Divario retributivo di genere:}
+  Differenza percentuale tra la retribuzione oraria lorda media degli
+  uomini e quella delle donne (\emph{Eurostat: \texttt{earn\_gr\_gpgr2},
+  \texttt{B-S\_X\_O}, \texttt{PC}}). Misura l'asimmetria salariale nella
+  coppia e il costo-opportunità della maternità.
+\item
+  \textbf{\texttt{occupati\_hightech\_pct} --- Occupati nei settori ad
+  alta tecnologia:} Quota percentuale di occupati nella manifattura e
+  nei servizi ad alta intensità tecnologica (\emph{Eurostat:
+  \texttt{htec\_emp\_nat2}, \texttt{HTC}, \texttt{PC\_EMP}}). Funge da
+  indicatore della modernizzazione del sistema produttivo.
+\end{itemize}
+
+\subsection{Capitale Umano e Politiche
+Familiari}\label{capitale-umano-e-politiche-familiari}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{\texttt{istruzione\_terz\_f} --- Istruzione terziaria
+  femminile (25--34 anni):} Percentuale di donne tra 25 e 34 anni con
+  laurea o titolo equivalente (livelli ISCED 5--8) (\emph{Eurostat:
+  \texttt{edat\_lfse\_03}, \texttt{sex\ =\ F}, \texttt{age\ =\ Y25-34},
+  \texttt{ED5-8}}). La fascia \textbf{25--34 anni} è stata scelta per
+  evitare distorsioni legate alle ragazze ancora iscritte all'università
+  (come accadrebbe includendo le 18--24enni) e perché coincide con l'età
+  centrale della prima maternità.
+\item
+  \textbf{\texttt{asili\_nido\_0\_2} --- Copertura degli asili nido
+  (0--2 anni):} Percentuale di bambini sotto i 3 anni inseriti in
+  servizi educativi formali, calcolata sommando la frequenza part-time
+  (\texttt{1–29\ ore} settimanali) e quella a tempo pieno
+  (\texttt{\textgreater{}=\ 30\ ore}) (\emph{Eurostat:
+  \texttt{ilc\_caindformal}, \texttt{Y\_LT3},
+  \texttt{H1-29\ +\ H\_GE30}}). È l'indicatore principale dell'offerta
+  di servizi per la conciliazione famiglia-lavoro.
+\item
+  \textbf{\texttt{spesa\_famiglia\_pil} --- Spesa pubblica per famiglia
+  e figli (\% PIL):} Spesa delle Amministrazioni Pubbliche
+  (\texttt{S13}) per la funzione ``Famiglia e figli'' (\texttt{GF1004})
+  in percentuale del PIL (\emph{Eurostat: \texttt{gov\_10a\_exp},
+  \texttt{GF1004}, \texttt{PC\_GDP}}). Misura l'impegno finanziario
+  relativo dello Stato sulle politiche familiari.
+\item
+  \textbf{\texttt{spesa\_famiglia\_pps\_hab} --- Spesa sociale pro
+  capite per famiglia e figli (PPS):} Prestazioni sociali (\texttt{SPB})
+  destinate alla funzione famiglia/figli espresse per abitante in
+  Standard di Potere d'Acquisto (\emph{Eurostat: \texttt{spr\_exp\_ffa},
+  \texttt{SPB}, \texttt{PPS\_HAB}}). Affianca l'indicatore in \% del PIL
+  perché non risente degli sbalzi meccanici del denominatore quando il
+  PIL crolla (come avvenuto nel 2020 con il COVID-19).
+\end{itemize}
+
+\section{Filtro di Qualità, Variabili Escluse e Metadati
+SDMX}\label{filtro-di-qualituxe0-variabili-escluse-e-metadati-sdmx}
+
+Prima di imputare i valori mancanti, tutte le variabili candidate
+individuate nella letteratura sono state sottoposte a due regole
+preventive molto nette:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{Massimo 15\% di valori mancanti grezzi} (\(< 61\) celle
+  mancanti su \(406\)).
+\item
+  \textbf{Nessun Paese completamente vuoto:} nessuna variabile deve
+  obbligare a ricostruire da zero l'intera serie storica di uno Stato.
+\end{enumerate}
+
+Applicando questi due criteri sono state scartate quattro variabili
+candidate:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Variazione annua dei prezzi delle abitazioni
+  (\texttt{prezzi\_case\_var}, tabella \texttt{prc\_hpi\_a}):} Aveva
+  solo il \(6,16\%\) di dati mancanti (\(25\) osservazioni), ma quei
+  \(25\) buchi corrispondevano all'intera serie storica della
+  \textbf{Grecia (\texttt{EL})}, che non trasmette l'indice armonizzato
+  HPI a Eurostat. Ricostruire artificialmente tutto il mercato
+  immobiliare greco non avrebbe avuto senso; la dimensione abitativa
+  resta comunque coperta da \texttt{inflazione\_affitti},
+  \texttt{housing\_overburden}, \texttt{quota\_affitto} e
+  \texttt{sovraffollamento\_abitativo}.
+\item
+  \textbf{Deprivazione materiale e sociale severa
+  (\texttt{deprivazione\_materiale}, tabella \texttt{ilc\_mdsd11}):}
+  Presentava \textbf{\(146\) valori mancanti (\(35,96\%\))} per una
+  rottura di serie legata alla revisione degli indicatori Europa 2030,
+  che rende assenti i dati prima del 2015 in molti Paesi.
+\item
+  \textbf{Quota di donne in età feconda (\texttt{quota\_donne\_15\_49})
+  e quota di nati fuori dal matrimonio
+  (\texttt{nati\_fuori\_matrimonio}):} Risultavano interamente mancanti
+  (\(100\%\) NA) nei flussi SDMX per l'insieme dei \(29\) Paesi nel
+  periodo \(2010\text{--}2023\).
+\end{itemize}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3462}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1923}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2051}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2564}}@{}}
+\caption{Riepilogo dei codici tabella e filtri SDMX Eurostat delle 27
+variabili definitive}\tabularnewline
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Variabile
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Dominio
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Tabella
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Filtro\_SDMX
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Variabile
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Dominio
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Tabella
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Filtro\_SDMX
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+tfr\_tot & Demografia & demo\_find & TOTFERRT \\
+quota\_primo\_figlio & Demografia & demo\_find & LBIRTHR1PC \\
+quota\_secondo\_figlio & Demografia & demo\_find & LBIRTHR2PC \\
+tfr\_1 & Demografia & Derivata & tfr\_tot * pct\_1 \\
+tfr\_2 & Demografia & Derivata & tfr\_tot * pct\_2 \\
+eta\_primo\_figlio & Demografia & demo\_find & AGEMOTH1 \\
+tasso\_divorzi & Demografia & demo\_ndivind & GDIVRT \\
+indice\_dipendenza\_anziani & Demografia & demo\_pjanind & OLDDEP1 \\
+saldo\_migratorio\_tasso & Demografia & demo\_gind & CNMIGRATRT \\
+densita\_popolazione & Demografia & demo\_r\_d3dens & PER\_KM2 \\
+gini & Reddito & ilc\_di12 & age=TOTAL \\
+reddito\_mediano\_pps & Reddito & ilc\_di03 & MED\_E, PPS \\
+housing\_overburden & Abitazione & ilc\_lvho07a & TOTAL, PC \\
+quota\_affitto & Abitazione & ilc\_lvho02 & RENT, PC \\
+sovraffollamento\_abitativo & Abitazione & ilc\_lvho05a & TOTAL, PC \\
+inflazione\_hicp & Prezzi & prc\_hicp\_aind & CP00, RCH\_A\_AVG \\
+inflazione\_affitti & Prezzi & prc\_hicp\_aind & CP041, RCH\_A\_AVG \\
+disocc\_femm & Lavoro & une\_rt\_a & F, Y25-74 \\
+disocc\_giovanile & Lavoro & une\_rt\_a & T, Y15-29 \\
+occupazione\_femm\_25\_49 & Lavoro & lfsa\_ergan & F, Y25-49 \\
+contratti\_termine\_giovani & Lavoro & lfsa\_etpgan & T, Y15-29, PC \\
+gender\_pay\_gap & Lavoro & earn\_gr\_gpgr2 & B-S\_X\_O, PC \\
+occupati\_hightech\_pct & Lavoro & htec\_emp\_nat2 & HTC, PC\_EMP \\
+istruzione\_terz\_f & Capitale Umano & edat\_lfse\_03 & F, Y25-34,
+ED5-8 \\
+asili\_nido\_0\_2 & Welfare & ilc\_caindformal & Y\_LT3, H1-29+GE30 \\
+spesa\_famiglia\_pil & Welfare & gov\_10a\_exp & GF1004, S13, PC\_GDP \\
+spesa\_famiglia\_pps\_hab & Welfare & spr\_exp\_ffa & SPB, PPS\_HAB \\
+\end{longtable}
+
+\section{Pulizia e Imputazione dei Valori Mancanti in Due
+Stadi}\label{pulizia-e-imputazione-dei-valori-mancanti-in-due-stadi}
+
+Per ottenere una tabella completa senza valori mancanti (\texttt{0\ NA})
+evitando di distorcere le serie storiche nazionali, le poche lacune
+residue sono state trattate in due passaggi distinti:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{Stadio 1 --- Interpolazione lineare interna
+  (\texttt{zoo::na.approx}):} All'interno di ciascun Paese, i singoli
+  buchi interni isolati lunghi al massimo due anni
+  (\texttt{maxgap\ =\ 2}) vengono colmati con un'interpolazione lineare
+  tra l'anno precedente e quello successivo. Il vincolo
+  \texttt{rule\ =\ 1} \textbf{vieta qualsiasi estrapolazione alle
+  estremità (2010 e 2023)}: se manca il dato iniziale o finale di una
+  serie, non viene inventato prolungando la pendenza degli anni vicini.
+\item
+  \textbf{Stadio 2 --- Imputazione multivariata con Random Forest
+  (\texttt{missForest}):} Le poche celle rimaste vuote ai margini delle
+  serie storiche vengono stimate con \texttt{missForest}
+  (\texttt{set.seed(42)} per la riproducibilità), che ricostruisce i
+  valori mancanti sfruttando contemporaneamente le relazioni tra tutte
+  le variabili del dataset, insieme all'identificativo del Paese
+  (\texttt{geo}) e all'anno (\texttt{year}), senza imporre relazioni
+  lineari rigide.
+\end{enumerate}
+
+\subsection{Esito del Filtro di Qualità e Tracciamento dei Valori
+Mancanti}\label{esito-del-filtro-di-qualituxe0-e-tracciamento-dei-valori-mancanti}
+
+Le due tabelle seguenti mostrano le quattro variabili escluse a monte
+(Tabella 2) e la riduzione progressiva dei valori mancanti per ciascuna
+variabile mantenuta nei tre passaggi della procedura (Tabella 3).
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1484}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.0645}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.0452}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.7419}}@{}}
+\caption{Variabili candidate escluse per lacune strutturali
+(\textgreater15\% NA o Paesi mancanti)}\tabularnewline
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Variabile
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+NA\_Grezzi
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+NA\_Pct
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Paesi\_Vuoti
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Variabile
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+NA\_Grezzi
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+NA\_Pct
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Paesi\_Vuoti
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+prezzi\_case\_var & 25 & 6.16 & EL \\
+quota\_donne\_15\_49 & 406 & 100.00 & AT, BE, BG, CH, CY, CZ, DE, DK,
+EE, EL, ES, FI, FR, HR, HU, IE, IT, LT, LU, LV, MT, NL, NO, PL, PT, RO,
+SE, SI, SK \\
+nati\_fuori\_matrimonio & 406 & 100.00 & AT, BE, BG, CH, CY, CZ, DE, DK,
+EE, EL, ES, FI, FR, HR, HU, IE, IT, LT, LU, LV, MT, NL, NO, PL, PT, RO,
+SE, SI, SK \\
+deprivazione\_materiale & 146 & 35.96 & Nessuno \\
+\end{longtable}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.3253}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1205}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1807}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1205}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2530}}@{}}
+\caption{Riepilogo dei valori mancanti nei tre stadi della pulizia (N =
+406 osservazioni)}\tabularnewline
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Variabile
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+NA\_Grezzi
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+NA\_Post\_Interp
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+NA\_Finali
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Copertura\_Finale\_Pct
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Variabile
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+NA\_Grezzi
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+NA\_Post\_Interp
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+NA\_Finali
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Copertura\_Finale\_Pct
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+geo & 0 & 0 & 0 & 100 \\
+year & 0 & 0 & 0 & 100 \\
+tfr\_tot & 0 & 0 & 0 & 100 \\
+quota\_primo\_figlio & 6 & 5 & 0 & 100 \\
+quota\_secondo\_figlio & 6 & 5 & 0 & 100 \\
+eta\_primo\_figlio & 5 & 5 & 0 & 100 \\
+tasso\_divorzi & 31 & 31 & 0 & 100 \\
+indice\_dipendenza\_anziani & 0 & 0 & 0 & 100 \\
+saldo\_migratorio\_tasso & 0 & 0 & 0 & 100 \\
+densita\_popolazione & 0 & 0 & 0 & 100 \\
+gini & 0 & 0 & 0 & 100 \\
+reddito\_mediano\_pps & 0 & 0 & 0 & 100 \\
+housing\_overburden & 1 & 0 & 0 & 100 \\
+quota\_affitto & 0 & 0 & 0 & 100 \\
+sovraffollamento\_abitativo & 0 & 0 & 0 & 100 \\
+inflazione\_hicp & 0 & 0 & 0 & 100 \\
+inflazione\_affitti & 0 & 0 & 0 & 100 \\
+disocc\_femm & 0 & 0 & 0 & 100 \\
+disocc\_giovanile & 0 & 0 & 0 & 100 \\
+occupazione\_femm\_25\_49 & 0 & 0 & 0 & 100 \\
+contratti\_termine\_giovani & 0 & 0 & 0 & 100 \\
+gender\_pay\_gap & 12 & 9 & 0 & 100 \\
+occupati\_hightech\_pct & 0 & 0 & 0 & 100 \\
+istruzione\_terz\_f & 0 & 0 & 0 & 100 \\
+asili\_nido\_0\_2 & 8 & 4 & 0 & 100 \\
+spesa\_famiglia\_pil & 0 & 0 & 0 & 100 \\
+spesa\_famiglia\_pps\_hab & 0 & 0 & 0 & 100 \\
+tfr\_1 & 6 & 5 & 0 & 100 \\
+tfr\_2 & 6 & 5 & 0 & 100 \\
+\end{longtable}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Errore Out-Of-Bag (NRMSE) di \texttt{missForest}:}
+  \ensuremath{3\times 10^{-4}}
+\item
+  \textbf{Dimensioni finali del file salvato
+  (\texttt{panel\_tesi\_0NA\_definitivo.csv}):} 406 righe \(\times\) 29
+  colonne (0 valori mancanti).
+\end{itemize}
+
+\section{Statistiche Descrittive del Dataset
+Finale}\label{statistiche-descrittive-del-dataset-finale}
+
+La Tabella 4 riporta media, deviazione standard, mediana, minimo e
+massimo delle \(27\) variabili sul panel completo (\(29\) Paesi,
+\(2010\text{--}2023\)).
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.3857}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1286}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1143}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1286}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1143}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1286}}@{}}
+\caption{Statistiche descrittive delle variabili nel panel definitivo
+(29 Paesi, 2010--2023)}\tabularnewline
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Variabile
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Media
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+SD
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Mediana
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Min
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Max
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Variabile
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Media
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+SD
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Mediana
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Min
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Max
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+tfr\_tot & 1.53 & 0.19 & 1.52 & 1.06 & 2.05 \\
+quota\_primo\_figlio & 46.64 & 3.97 & 46.60 & 36.70 & 55.30 \\
+quota\_secondo\_figlio & 35.76 & 2.06 & 35.90 & 29.20 & 40.30 \\
+eta\_primo\_figlio & 28.85 & 1.42 & 29.00 & 25.50 & 31.80 \\
+tasso\_divorzi & 1.91 & 0.60 & 1.90 & 0.10 & 4.00 \\
+indice\_dipendenza\_anziani & 28.09 & 4.52 & 28.20 & 16.50 & 37.80 \\
+saldo\_migratorio\_tasso & 3.87 & 7.88 & 2.80 & -25.20 & 42.10 \\
+densita\_popolazione & 172.85 & 272.01 & 104.50 & 15.00 & 1766.00 \\
+gini & 29.56 & 3.85 & 29.30 & 20.90 & 40.80 \\
+reddito\_mediano\_pps & 18218.44 & 7150.27 & 18724.50 & 4119.00 &
+39914.00 \\
+housing\_overburden & 4.27 & 4.24 & 2.80 & 0.20 & 32.30 \\
+quota\_affitto & 4.74 & 3.55 & 3.50 & 0.20 & 13.40 \\
+sovraffollamento\_abitativo & 15.97 & 14.41 & 9.60 & 0.70 & 52.80 \\
+inflazione\_hicp & 2.51 & 3.18 & 1.75 & -1.60 & 19.40 \\
+inflazione\_affitti & 2.44 & 3.84 & 1.80 & -19.40 & 22.10 \\
+disocc\_femm & 7.31 & 4.63 & 5.95 & 1.90 & 29.30 \\
+disocc\_giovanile & 14.71 & 7.84 & 12.90 & 3.70 & 49.10 \\
+occupazione\_femm\_25\_49 & 75.73 & 6.79 & 77.20 & 51.60 & 86.80 \\
+contratti\_termine\_giovani & 26.52 & 14.92 & 23.70 & 2.50 & 57.50 \\
+gender\_pay\_gap & 13.30 & 5.83 & 14.00 & -0.90 & 29.90 \\
+occupati\_hightech\_pct & 4.48 & 1.41 & 4.30 & 1.80 & 10.20 \\
+istruzione\_terz\_f & 47.44 & 10.63 & 48.80 & 22.00 & 70.80 \\
+asili\_nido\_0\_2 & 30.38 & 18.28 & 27.40 & 0.50 & 77.30 \\
+spesa\_famiglia\_pil & 1.99 & 0.92 & 1.90 & 0.40 & 5.40 \\
+spesa\_famiglia\_pps\_hab & 75.70 & 100.38 & 43.97 & 0.00 & 493.99 \\
+tfr\_1 & 0.71 & 0.08 & 0.70 & 0.52 & 0.97 \\
+tfr\_2 & 0.55 & 0.08 & 0.54 & 0.34 & 0.73 \\
+\end{longtable}
+
+\end{document}

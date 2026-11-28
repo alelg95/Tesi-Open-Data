@@ -1,0 +1,399 @@
+---
+title: "Analisi Econometrica Panel: Determinanti Statiche, Dinamiche e per Ordine di Nascita della Fecondità Europea (2010–2023)"
+author: "Alessandro La Gamba"
+date: "`r Sys.Date()`"
+output:
+  pdf_document:
+    toc: true
+    number_sections: true
+    keep_tex: true
+  html_document:
+    toc: true
+    toc_float: true
+    number_sections: true
+header-includes:
+  - \usepackage{booktabs}
+  - \usepackage{longtable}
+  - \usepackage{array}
+  - \usepackage{amsmath}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = FALSE,
+  warning = FALSE,
+  message = FALSE
+)
+```
+
+# Impostazione Econometrica e Specificazione del Modello Panel
+
+Sulla base dello screening di multicollinearità condotto nell'analisi esplorativa ($k = 21$ regressori validati, escludendo `disocc_giovanile` per ridondanza con `disocc_femm`, $r_{\text{within}} = 0.953$), la relazione tra il Tasso di Fecondità Totale ($\text{TFR}_{it}$) e le sue determinanti socio-economiche, abitative e istituzionali nei $N = 29$ Paesi europei lungo il periodo $2010\text{--}2023$ ($T = 14$, $NT = 406$) viene formalizzata attraverso il modello lineare a effetti fissi bidirezionali (**Two-Way Fixed Effects — TWFE**):
+
+$$\text{TFR}_{it} = \alpha_i + \lambda_t + \mathbf{X}_{it}'\boldsymbol{\beta} + \varepsilon_{it}, \qquad i = 1, \dots, 29; \quad t = 2010, \dots, 2023$$
+
+dove:
+
+* $\alpha_i$ cattura l'**eterogeneità individuale non osservata** costante nel tempo di ciascun Paese (assetti culturali, norme di genere, tradizione religiosa, struttura storica del welfare);
+* $\lambda_t$ rappresenta gli **effetti fissi temporali**, indispensabili per assorbire il trend demografico comune europeo e gli shock macroeconomici sincroni (crisi dei debiti sovrani, pandemia da COVID-19, shock inflazionistico 2022–2023) evidenziati dalla prima componente principale *within* ($\text{PC1}_{\text{within}} = 36.88\%$);
+* $\mathbf{X}_{it}$ è il vettore dei $21$ regressori esplicativi e $\varepsilon_{it}$ è il termine di errore idiosincratico.
+
+Per selezionare lo stimatore più appropriato e garantire un'inferenza valida, l'analisi procede attraverso tre fasi: (i) confronto tra **Pooled OLS**, **One-Way FE**, **Random Effects (RE)** e **TWFE** con relativi test formali di specificazione e diagnostica sui residui; (ii) verifica della trasmissione dinamica tramite specificazioni con regressori ritardati di uno ($t-1$) e due ($t-2$) anni; (iii) scomposizione della fecondità per ordine di nascita tra primo (`tfr_1`) e secondo figlio (`tfr_2`).
+
+```{r stime-base}
+library(dplyr)
+library(plm)
+library(lmtest)
+library(sandwich)
+library(car)
+library(ggplot2)
+library(knitr)
+
+df <- read.csv("panel_tesi_0NA_definitivo.csv") %>%
+  arrange(geo, year)
+
+pdata <- pdata.frame(df, index = c("geo", "year"))
+
+target <- "tfr_tot"
+escludi <- c("geo", "year", target, "tfr_1", "tfr_2",
+             "quota_primo_figlio", "quota_secondo_figlio", "disocc_giovanile")
+regressori_sel <- setdiff(names(df), escludi)
+
+form_panel <- as.formula(paste(target, "~", paste(regressori_sel, collapse = " + ")))
+
+format_coef <- function(ct_obj, vars) {
+  sapply(vars, function(v) {
+    if (!v %in% rownames(ct_obj)) return("")
+    b  <- ct_obj[v, "Estimate"]
+    se <- ct_obj[v, "Std. Error"]
+    p  <- ct_obj[v, "Pr(>|t|)"]
+    stars <- ifelse(p < 0.01, "***", ifelse(p < 0.05, "**", ifelse(p < 0.10, "*", "")))
+    sprintf("%.4f%s (%.4f)", b, stars, se)
+  })
+}
+
+# Stima dei 4 modelli statici
+mod_pooled <- plm(form_panel, data = pdata, model = "pooling")
+mod_fe     <- plm(form_panel, data = pdata, model = "within", effect = "individual")
+mod_re     <- plm(form_panel, data = pdata, model = "random", effect = "individual")
+mod_twfe   <- plm(form_panel, data = pdata, model = "within", effect = "twoways")
+
+# Errori standard robusti clusterizzati per Paese (Arellano)
+rob_pooled <- coeftest(mod_pooled, vcov = vcovHC(mod_pooled, method = "arellano", type = "HC1", cluster = "group"))
+rob_fe     <- coeftest(mod_fe,     vcov = vcovHC(mod_fe,     method = "arellano", type = "HC1", cluster = "group"))
+rob_re     <- coeftest(mod_re,     vcov = vcovHC(mod_re,     method = "arellano", type = "HC1", cluster = "group"))
+rob_twfe   <- coeftest(mod_twfe,   vcov = vcovHC(mod_twfe,   method = "arellano", type = "HC1", cluster = "group"))
+```
+
+# Test di Specificazione, Diagnostica dei Residui e Modelli Statici
+
+## Validazione Formale dello Stimatore TWFE
+
+La Tabella 1 riporta l'esito dei test formali di specificazione e di diagnostica sui residui. Tutti i test convergono univocamente verso l'adozione del modello **Two-Way Fixed Effects con errori standard robusti clusterizzati per Paese (stimatore di Arellano)**:
+
+1. **Significatività degli effetti fissi individuali ($F = 18.297$, $p < 2.2 \times 10^{-16}$):** Il test *F* di *poolability* rifiuta nettamente l'ipotesi nulla di omogeneità tra Paesi, rendendo lo stimatore Pooled OLS distorto.
+2. **Inconsistenza del Random Effects ($\chi^2 = 41.087$, $p = 0.0055$):** Il test di Hausman rifiuta l'ipotesi di incorrelazione tra effetti individuali $\alpha_i$ e regressori $\mathbf{X}_{it}$, imponendo l'uso dello stimatore *Fixed Effects*.
+3. **Significatività congiunta degli effetti temporali ($F = 4.858$, $p = 8.31 \times 10^{-8}$):** L'inclusione delle dummy annuali $\lambda_t$ migliora significativamente l'adattamento rispetto al One-Way FE e abbatte il VIF massimo dei $21$ regressori sul piano *Two-Way Within* a **$3.17$** (`occupazione_femm_25_49`), eliminando ogni residua collinearità da trend comune.
+4. **Diagnostica dei residui e inferenza robusta:** Il test di Pesaran CD scende da $z = 7.074$ ($p < 0.001$) nel One-Way FE a $z = -2.415$ ($p = 0.0157$) nel TWFE, confermando che gli effetti temporali assorbono la quasi totalità degli shock comuni trasversali. La presenza di autocorrelazione seriale ($\chi^2 = 185.65$, $p < 2.2 \times 10^{-16}$) ed eteroschedasticità ($\text{BP} = 54.66$, $p < 0.001$) viene pienamente corretta tramite la matrice di varianza-covarianza robusta clusterizzata a livello nazionale (Arellano, `HC1`).
+
+```{r tabella-test}
+tab_test <- data.frame(
+  Test = c(
+    "Test F Effetti Individuali (FE vs Pooled OLS)",
+    "Test F Effetti Temporali (TWFE vs One-Way FE)",
+    "Test di Hausman (One-Way FE vs Random Effects)",
+    "Test Breusch-Godfrey / Wooldridge (Correlazione Seriale TWFE)",
+    "Test Pesaran CD (Dipendenza Trasversale One-Way FE)",
+    "Test Pesaran CD (Dipendenza Trasversale Two-Way FE)",
+    "Test Breusch-Pagan Studentizzato (Eteroschedasticità)"
+  ),
+  Statistica = c("F(28, 356) = 18.297", "F(13, 343) = 4.858", "Chi2(21) = 41.087",
+                 "Chi2(14) = 185.650", "z = 7.074", "z = -2.415", "BP(21) = 54.657"),
+  P_Value = c("< 2.2e-16", "8.31e-08", "0.0055", "< 2.2e-16", "1.51e-12", "0.0157", "7.93e-05"),
+  Esito_Metodologico = c(
+    "Rifiuta Pooled OLS; effetti Paese necessari",
+    "Rifiuta One-Way FE; dummy annuali necessarie",
+    "Rifiuta RE; stimatore Fixed Effects consistente",
+    "Autocorrelazione presente; richiesti SE cluster",
+    "Forte dipendenza trasversale senza dummy anno",
+    "Dipendenza abbattuta dalle dummy temporali",
+    "Eteroschedasticità presente; richiesti SE robusti"
+  )
+)
+
+kable(tab_test, row.names = FALSE, booktabs = TRUE,
+      caption = "Test formali di specificazione econometrica e diagnostica dei residui")
+```
+
+## Confronto dei Risultati tra Pooled OLS, One-Way FE, RE e TWFE
+
+La Tabella 2 confronta le stime dei quattro modelli statici su `tfr_tot`. Nel modello di riferimento (**TWFE**, quarta colonna, $R^2_{\text{within}} = 0.4776$), emergono **sette determinanti statisticamente significative**:
+
+* **Condizioni abitative e congestione urbana:** Il sovraffollamento abitativo (`sovraffollamento_abitativo`, $\hat{\beta} = -0.0089^{***}$, $p = 0.00022$) è il determinante più stabile attraverso tutte le specifiche: un aumento di $10$ punti percentuali della popolazione in abitazioni sovraffollate riduce il TFR di **$0.089$ figli per donna**. Ad esso si affianca l'effetto negativo della densità demografica (`densita_popolazione`, $\hat{\beta} = -0.0005^{**}$).
+* **Rinvio della maternità e stabilità familiare:** Ogni anno di posticipo dell'età media al primo parto (`eta_primo_figlio`, $\hat{\beta} = -0.0897^{**}$) riduce il TFR definitivo di quasi **$0.09$ figli per donna**, confermando che il recupero a età più avanzate non compensa integralmente il rinvio (*effetto tempo-quantum*). Analogamente, l'aumento del tasso di divorzi (`tasso_divorzi`, $\hat{\beta} = -0.0494^{**}$) riduce l'esposizione coniugale alla fecondità.
+* **Mercato del lavoro e capitale umano femminile:** La disoccupazione femminile (`disocc_femm`, $\hat{\beta} = -0.0131^{**}$) esercita un impatto negativo significativo (un incremento di $5$ punti percentuali riduce il TFR di **$0.065$ figli per donna**), riflettendo il costo-opportunità e l'incertezza reddituale legata alla maternità. Di segno opposto e altamente significativo è l'effetto netto dell'istruzione terziaria femminile (`istruzione_terz_f`, $\hat{\beta} = +0.0067^{**}$): depurata dal trend temporale comune e controllata per l'età al primo parto, la maggiore istruzione femminile favorisce la fecondità grazie alla maggiore stabilità occupazionale e capacità reddituale.
+* **Politiche familiari:** La spesa pubblica per la famiglia in percentuale del PIL (`spesa_famiglia_pil`, $\hat{\beta} = +0.0521^{*}$, $p = 0.0606$, significativa al $5\%$ nel One-Way FE con $+0.0607^{**}$) esercita un effetto espansivo positivo: un incremento di $1$ punto percentuale di PIL destinato alle politiche familiari innalza il TFR di circa **$0.052$ figli per donna**.
+
+```{r tabella-4-modelli}
+tabella_modelli <- data.frame(
+  Variabile  = regressori_sel,
+  Pooled_OLS = format_coef(rob_pooled, regressori_sel),
+  FE_OneWay  = format_coef(rob_fe,     regressori_sel),
+  Random_Eff = format_coef(rob_re,     regressori_sel),
+  TWFE       = format_coef(rob_twfe,   regressori_sel),
+  row.names  = NULL
+)
+
+kable(tabella_modelli, row.names = FALSE, booktabs = TRUE, longtable = TRUE,
+      caption = "Stime comparative dei modelli panel statici su tfr\\_tot (coefficienti ed errori standard robusti Arellano tra parentesi; * p<0.10, ** p<0.05, *** p<0.01)")
+```
+
+```{r fig-confronto-modelli, fig.width=10, fig.height=5.5, fig.cap="Confronto delle stime puntuali e degli intervalli di confidenza al 95% tra Pooled OLS, One-Way FE, RE e TWFE"}
+vars_confronto_mod <- c("eta_primo_figlio", "sovraffollamento_abitativo", "disocc_femm",
+                        "tasso_divorzi", "istruzione_terz_f", "spesa_famiglia_pil",
+                        "inflazione_hicp")
+
+estrai_mod_plot <- function(ct_obj, nome_mod) {
+  sub <- ct_obj[vars_confronto_mod, ]
+  data.frame(
+    Modello   = nome_mod,
+    Variabile = rownames(sub),
+    Stima     = sub[, "Estimate"],
+    CI_low    = sub[, "Estimate"] - 1.96 * sub[, "Std. Error"],
+    CI_high   = sub[, "Estimate"] + 1.96 * sub[, "Std. Error"]
+  )
+}
+
+df_plot_4mod <- rbind(
+  estrai_mod_plot(rob_pooled, "1. Pooled OLS"),
+  estrai_mod_plot(rob_fe,     "2. One-Way FE"),
+  estrai_mod_plot(rob_re,     "3. Random Effects"),
+  estrai_mod_plot(rob_twfe,   "4. Two-Way FE (TWFE)")
+)
+
+ggplot(df_plot_4mod, aes(x = Stima, y = Variabile, color = Modello)) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_errorbar(aes(xmin = CI_low, xmax = CI_high), width = 0.25,
+                orientation = "y", position = position_dodge(width = 0.6), linewidth = 0.7) +
+  geom_point(position = position_dodge(width = 0.6), size = 2.4) +
+  scale_color_manual(values = c(
+    "1. Pooled OLS"        = "#969696",
+    "2. One-Way FE"        = "#4393C3",
+    "3. Random Effects"    = "#74C476",
+    "4. Two-Way FE (TWFE)" = "#B2182B"
+  )) +
+  labs(x = "Coefficiente Stimato (IC 95% Arellano)", y = "") +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+```
+
+## Eterogeneità Strutturale Nazionale e Traiettoria degli Effetti Temporali
+
+La scomposizione degli effetti fissi del TWFE (Figure 2 e 3) consente di visualizzare le due componenti non osservate del modello. Gli **effetti fissi temporali** ($\hat{\lambda}_t$, Figura 2) mostrano una flessione comune progressiva rispetto al $2010$ che si accentua nel biennio $2022\text{--}2023$, assorbendo lo shock inflazionistico europeo (motivo per cui `inflazione_hicp` passa da $-0.0067^{***}$ nel One-Way FE a $-0.0010$ nel TWFE). Gli **effetti fissi individuali** ($\hat{\alpha}_i$, Figura 3) quantificano invece il divario strutturale residuo tra i regimi familiari europei a parità dei $21$ indicatori osservati, con i Paesi nordici, Francia e Irlanda collocati stabilmente al di sopra della media europea e i Paesi mediterranei (Italia, Spagna, Grecia, Malta) sul versante opposto.
+
+```{r fig-effetti-temporali, fig.width=9.5, fig.height=4.3, fig.cap="Effetti fissi temporali stimati nel modello TWFE (base 2010 = 0)"}
+ef_anni <- fixef(mod_twfe, effect = "time")
+df_ef_anni <- data.frame(
+  Anno = as.numeric(names(ef_anni)),
+  Effetto_Tempo = as.numeric(ef_anni) - as.numeric(ef_anni)[1]
+)
+
+ggplot(df_ef_anni, aes(x = Anno, y = Effetto_Tempo)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey60") +
+  geom_line(color = "#B2182B", linewidth = 1.1) +
+  geom_point(color = "#B2182B", size = 3) +
+  geom_text(aes(label = round(Effetto_Tempo, 3)), vjust = -0.8, size = 2.9) +
+  scale_x_continuous(breaks = 2010:2023) +
+  labs(x = "Anno", y = "Effetto Fisso Temporale (Delta TFR vs 2010)") +
+  theme_minimal()
+```
+
+```{r fig-effetti-paese, fig.width=9.5, fig.height=6.2, fig.cap="Effetti fissi individuali per Paese stimati nel modello TWFE (scarto dalla media UE = 0)"}
+ef_paesi <- fixef(mod_twfe, effect = "individual")
+df_ef_paesi <- data.frame(
+  Paese = names(ef_paesi),
+  Effetto_Paese = as.numeric(ef_paesi) - mean(as.numeric(ef_paesi))
+) %>%
+  arrange(Effetto_Paese)
+
+ggplot(df_ef_paesi, aes(x = Effetto_Paese, y = reorder(Paese, Effetto_Paese),
+                        fill = Effetto_Paese > 0)) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey40") +
+  geom_col(width = 0.72, show.legend = FALSE) +
+  geom_text(aes(label = sprintf("%+.3f", Effetto_Paese),
+                hjust = ifelse(Effetto_Paese >= 0, -0.15, 1.15)), size = 2.8) +
+  scale_fill_manual(values = c("TRUE" = "#2166AC", "FALSE" = "#B2182B")) +
+  scale_x_continuous(expand = expansion(mult = c(0.15, 0.15))) +
+  labs(x = "Effetto Fisso Nazionale (Delta TFR rispetto alla media europea)", y = "Paese") +
+  theme_minimal()
+```
+
+# Trasmissione Dinamica: Specificazioni Ritardate ($t$, $t-1$ e $t-2$)
+
+Poiché tra la decisione riproduttiva e la nascita intercorre fisiologicamente almeno un anno (gestazione e pianificazione), la Tabella 3 e le Figure 4–5 confrontano il modello TWFE contemporaneo ($t$, $N=406$, $R^2_{\text{within}} = 0.4776$) con le specificazioni in cui tutti i $21$ regressori sono ritardati di uno ($t-1$, $N=377$, $R^2_{\text{within}} = 0.4839$) e due ($t-2$, $N=348$, $R^2_{\text{within}} = 0.4622$) anni:
+
+* **Amplificazione ritardata degli shock occupazionali e abitativi:** La disoccupazione femminile passa da $-0.0131^{**}$ al tempo $t$ a **$-0.0190^{***}$ al tempo $t-1$** fino a **$-0.0220^{***}$ al tempo $t-2$**, confermando che lo shock occupazionale blocca i concepimenti nell'anno in corso traducendosi in minori nascite nei due anni successivi. Analogamente, l'inflazione degli affitti (`inflazione_affitti`), non significativa al tempo $t$ ($-0.0017$), diventa **significativa al $5\%$ sia a $t-1$ ($-0.0035^{**}$) sia a $t-2$ ($-0.0039^{**}$)**.
+* **Efficacia a 1 anno delle politiche familiari e persistenza dei vincoli strutturali:** La spesa pubblica per la famiglia (`spesa_famiglia_pil`) raggiunge la massima significatività al ritardo $t-1$ ($+0.0536^{**}$, $p < 0.05$), coerentemente con i tempi di trasmissione tra sostegno economico e nascite. Il sovraffollamento abitativo (`sovraffollamento_abitativo`: $-0.0089^{***}$, $-0.0089^{***}$, $-0.0078^{***}$) e la densità demografica restano significativi all'$1\%$ su tutto l'orizzonte biennale, mentre il tasso di divorzi agisce istantaneamente al tempo $t$ ($-0.0494^{**}$).
+
+```{r stime-lag}
+regressori_lag1 <- paste0("lag(", regressori_sel, ", 1)")
+form_lag1 <- as.formula(paste("tfr_tot ~", paste(regressori_lag1, collapse = " + ")))
+mod_twfe_lag1 <- plm(form_lag1, data = pdata, model = "within", effect = "twoways")
+rob_twfe_lag1 <- coeftest(mod_twfe_lag1, vcov = vcovHC(mod_twfe_lag1, method = "arellano", type = "HC1", cluster = "group"))
+rownames(rob_twfe_lag1) <- regressori_sel
+
+regressori_lag2 <- paste0("lag(", regressori_sel, ", 2)")
+form_lag2 <- as.formula(paste("tfr_tot ~", paste(regressori_lag2, collapse = " + ")))
+mod_twfe_lag2 <- plm(form_lag2, data = pdata, model = "within", effect = "twoways")
+rob_twfe_lag2 <- coeftest(mod_twfe_lag2, vcov = vcovHC(mod_twfe_lag2, method = "arellano", type = "HC1", cluster = "group"))
+rownames(rob_twfe_lag2) <- regressori_sel
+
+tabella_lag <- data.frame(
+  Variabile         = regressori_sel,
+  TWFE_Contemp_t    = format_coef(rob_twfe,      regressori_sel),
+  TWFE_Ritardato_t1 = format_coef(rob_twfe_lag1, regressori_sel),
+  TWFE_Ritardato_t2 = format_coef(rob_twfe_lag2, regressori_sel),
+  row.names         = NULL
+)
+
+kable(tabella_lag, row.names = FALSE, booktabs = TRUE, longtable = TRUE,
+      caption = "Confronto dinamico TWFE: regressori contemporanei (t, N=406), ritardati di 1 anno (t-1, N=377) e di 2 anni (t-2, N=348)")
+```
+
+```{r fig-lag-tutti, fig.width=11, fig.height=12.5, fig.cap="Confronto dinamico completo su tutti i 21 regressori al variare del ritardo (t, t-1, t-2) con IC 95%"}
+estrai_tutti_lag <- function(ct_obj, nome_mod) {
+  data.frame(
+    Modello   = nome_mod,
+    Variabile = rownames(ct_obj),
+    Stima     = ct_obj[, "Estimate"],
+    SE        = ct_obj[, "Std. Error"],
+    CI_low    = ct_obj[, "Estimate"] - 1.96 * ct_obj[, "Std. Error"],
+    CI_high   = ct_obj[, "Estimate"] + 1.96 * ct_obj[, "Std. Error"]
+  )
+}
+
+df_plot_lag_all <- rbind(
+  estrai_tutti_lag(rob_twfe,      "1. Contemporaneo (t)"),
+  estrai_tutti_lag(rob_twfe_lag1, "2. Ritardato (t - 1)"),
+  estrai_tutti_lag(rob_twfe_lag2, "3. Ritardato (t - 2)")
+)
+
+ggplot(df_plot_lag_all, aes(x = Stima, y = Modello, color = Modello)) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_errorbar(aes(xmin = CI_low, xmax = CI_high), width = 0.25,
+                orientation = "y", linewidth = 0.75) +
+  geom_point(size = 2.2) +
+  facet_wrap(~ Variabile, scales = "free_x", ncol = 3) +
+  scale_color_manual(values = c(
+    "1. Contemporaneo (t)" = "#08306B",
+    "2. Ritardato (t - 1)" = "#D95F02",
+    "3. Ritardato (t - 2)" = "#1B9E77"
+  )) +
+  labs(x = "Coefficiente Stimato (IC 95% Arellano)", y = "") +
+  theme_minimal() +
+  theme(
+    legend.position = "bottom",
+    axis.text.y = element_blank(),
+    strip.text = element_text(size = 8.2, face = "bold")
+  )
+```
+
+```{r fig-lag-traiettorie, fig.width=10.5, fig.height=5.5, fig.cap="Traiettoria dinamica degli effetti (t -> t-1 -> t-2) sulle sei determinanti principali con banda al 95%"}
+vars_lag_focus <- c("eta_primo_figlio", "sovraffollamento_abitativo", "disocc_femm",
+                    "tasso_divorzi", "spesa_famiglia_pil", "asili_nido_0_2")
+
+df_traj_lag <- df_plot_lag_all %>%
+  filter(Variabile %in% vars_lag_focus) %>%
+  mutate(Lag_Num = case_when(
+    Modello == "1. Contemporaneo (t)" ~ 0,
+    Modello == "2. Ritardato (t - 1)" ~ 1,
+    Modello == "3. Ritardato (t - 2)" ~ 2
+  ))
+
+ggplot(df_traj_lag, aes(x = Lag_Num, y = Stima)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_ribbon(aes(ymin = CI_low, ymax = CI_high), fill = "#2166AC", alpha = 0.18) +
+  geom_line(color = "#08306B", linewidth = 1) +
+  geom_point(color = "#B2182B", size = 2.8) +
+  facet_wrap(~ Variabile, scales = "free_y", ncol = 3) +
+  scale_x_continuous(breaks = c(0, 1, 2), labels = c("t (0)", "t - 1", "t - 2")) +
+  labs(x = "Ritardo Temporale del Regressore", y = "Coefficiente Stimato") +
+  theme_minimal() +
+  theme(strip.text = element_text(size = 9, face = "bold"))
+```
+
+# Scomposizione per Ordine di Nascita (`tfr_tot` vs `tfr_1` vs `tfr_2`)
+
+La Tabella 4 e la Figura 6 disaggregano l'analisi estimando il modello TWFE separatamente sul TFR del primo ordine (`tfr_1`, $R^2_{\text{within}} = 0.3856$) e sul TFR del secondo ordine (`tfr_2`, $R^2_{\text{within}} = 0.4434$), mettendo in luce una netta specializzazione delle determinanti tra accesso alla maternità e allargamento della famiglia:
+
+* **Barriere specifiche al primo figlio (`tfr_1`):** Il divario retributivo di genere (`gender_pay_gap`, $\hat{\beta} = -0.0043^{**}$ su `tfr_1` contro $+0.0007$ non significativo su `tfr_2`) e la densità urbana (`densita_popolazione`, $-0.0003^{***}$) penalizzano specificamente la transizione al primo figlio.
+* **Leve specifiche del secondo figlio (`tfr_2`):** La spesa pubblica per la famiglia è completamente ininfluente sul primo figlio (`tfr_1` $= -0.0019$), ma diventa **positiva e significativa al $5\%$ sul secondo figlio (`tfr_2` $= +0.0211^{**}$ in % del PIL e $+0.0001^{**}$ in PPS pro capite)**. Analogamente, il rinvio dell'età al primo parto (`eta_primo_figlio` $= -0.0395^{**}$) e la disoccupazione femminile (`disocc_femm` $= -0.0056^{**}$) incidono primariamente sul secondo ordine di nascita, comprimendo la finestra temporale ed economica disponibile dopo il primo figlio.
+* **Vincoli universali:** Il sovraffollamento abitativo (`sovraffollamento_abitativo`: $-0.0041^{***}$ su `tfr_1`, $-0.0033^{***}$ su `tfr_2`) e l'instabilità coniugale (`tasso_divorzi`: $-0.0248^{***}$ su `tfr_1`, $-0.0176^{**}$ su `tfr_2`) frenano in modo altamente significativo entrambi gli ordini di nascita.
+
+```{r stime-ordini}
+form_tfr1 <- as.formula(paste("tfr_1 ~", paste(regressori_sel, collapse = " + ")))
+form_tfr2 <- as.formula(paste("tfr_2 ~", paste(regressori_sel, collapse = " + ")))
+
+mod_twfe_1 <- plm(form_tfr1, data = pdata, model = "within", effect = "twoways")
+mod_twfe_2 <- plm(form_tfr2, data = pdata, model = "within", effect = "twoways")
+
+rob_twfe_1 <- coeftest(mod_twfe_1, vcov = vcovHC(mod_twfe_1, method = "arellano", type = "HC1", cluster = "group"))
+rob_twfe_2 <- coeftest(mod_twfe_2, vcov = vcovHC(mod_twfe_2, method = "arellano", type = "HC1", cluster = "group"))
+
+tabella_ordini <- data.frame(
+  Variabile          = regressori_sel,
+  TFR_Totale         = format_coef(rob_twfe,   regressori_sel),
+  TFR_Primo_Figlio   = format_coef(rob_twfe_1, regressori_sel),
+  TFR_Secondo_Figlio = format_coef(rob_twfe_2, regressori_sel),
+  row.names          = NULL
+)
+
+kable(tabella_ordini, row.names = FALSE, booktabs = TRUE, longtable = TRUE,
+      caption = "Scomposizione TWFE per ordine di nascita: TFR totale (tfr\\_tot), primo figlio (tfr\\_1) e secondo figlio (tfr\\_2)")
+```
+
+```{r fig-ordini-nascita, fig.width=10, fig.height=5.2, fig.cap="Determinanti della fecondità per ordine di nascita (tfr\\_1 vs tfr\\_2) nel modello TWFE con IC 95%"}
+vars_focus <- c("eta_primo_figlio", "sovraffollamento_abitativo", "disocc_femm",
+                "tasso_divorzi", "istruzione_terz_f", "spesa_famiglia_pil",
+                "gender_pay_gap", "asili_nido_0_2")
+
+estrai_ci <- function(ct_obj, label_mod) {
+  sub_ct <- ct_obj[vars_focus, ]
+  data.frame(
+    Modello   = label_mod,
+    Variabile = rownames(sub_ct),
+    Stima     = sub_ct[, "Estimate"],
+    CI_low    = sub_ct[, "Estimate"] - 1.96 * sub_ct[, "Std. Error"],
+    CI_high   = sub_ct[, "Estimate"] + 1.96 * sub_ct[, "Std. Error"]
+  )
+}
+
+df_plot_ordini <- rbind(
+  estrai_ci(rob_twfe_1, "TFR Primo Figlio (tfr_1)"),
+  estrai_ci(rob_twfe_2, "TFR Secondo Figlio (tfr_2)")
+)
+
+ggplot(df_plot_ordini, aes(x = Stima, y = reorder(Variabile, abs(Stima)), color = Modello)) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_errorbar(aes(xmin = CI_low, xmax = CI_high), width = 0.22,
+                orientation = "y", position = position_dodge(width = 0.5), linewidth = 0.8) +
+  geom_point(position = position_dodge(width = 0.5), size = 2.8) +
+  scale_color_manual(values = c("TFR Primo Figlio (tfr_1)" = "#2166AC",
+                                "TFR Secondo Figlio (tfr_2)" = "#B2182B")) +
+  labs(x = "Coefficiente Stimato (IC 95% Arellano)", y = "") +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+```
+
+```{r fig-observed-fitted, fig.width=8.5, fig.height=5.2, fig.cap="Bontà di adattamento complessiva del modello TWFE: TFR osservato vs TFR predetto (N = 406)"}
+df_fit <- data.frame(
+  Osservato = as.numeric(pdata$tfr_tot),
+  Predetto  = as.numeric(pdata$tfr_tot - residuals(mod_twfe))
+)
+
+ggplot(df_fit, aes(x = Predetto, y = Osservato)) +
+  geom_abline(intercept = 0, slope = 1, linetype = "dashed", color = "#B2182B", linewidth = 0.9) +
+  geom_point(alpha = 0.65, color = "#2166AC", size = 2.2) +
+  labs(x = "TFR Predetto dal Modello TWFE", y = "TFR Osservato") +
+  theme_minimal()
+```
