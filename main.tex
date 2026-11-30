@@ -512,6 +512,183 @@ L'analisi diagnostica conduce a due risultati netti:
 \FloatBarrier
 
 % ==============================================================================
+% CAPITOLO 2: ANALISI ECONOMETRICA PANEL
+% ==============================================================================
+\chapter{Analisi Econometrica Panel: Determinanti Statiche, Dinamiche e per Ordine di Nascita}
+\label{cap:panel}
+
+\section{Perché un Modello Panel: Logica Econometrica e Specificazione}
+\label{sec:impostazione_panel}
+
+L'analisi esplorativa condotta nel capitolo precedente ha evidenziato che confrontare direttamente i livelli medi di fecondità tra Paesi europei diversi può risultare fuorviante: nazioni come la Francia, la Svezia e l'Italia differiscono per storia istituzionale, cultura familiare, norme di genere e struttura del welfare. Se ci si limitasse a confrontare i Paesi tra loro in un singolo istante (analisi \textit{cross-section}), queste differenze profonde non osservabili si mescolerebbero con l'effetto delle variabili economiche, falsando le stime.
+
+La struttura longitudinale (\textit{panel}) del nostro dataset, che segue $N = 29$ Paesi europei per $T = 14$ anni consecutivi dal $2010$ al $2023$ ($NT = 406$ osservazioni), permette di superare questo limite. Invece di confrontare Paesi diversi tra loro, un modello panel a effetti fissi osserva \textbf{come cambia la fecondità all'interno dello stesso Paese nel tempo} (variazione \textit{within}) al variare delle sue condizioni socio-economiche, abitative e istituzionali.
+
+Sulla base dello screening di multicollinearità precedente — che ha selezionato $k = 21$ regressori validati escludendo \texttt{disocc\_giovanile} perché quasi perfettamente sovrapposta a \texttt{disocc\_femm} ($r_{\text{within}} = 0{,}953$) — formalizziamo la relazione attraverso il modello lineare a effetti fissi bidirezionali (\textit{Two-Way Fixed Effects}, TWFE):
+\begin{equation}
+\text{TFR}_{it} = \alpha_{i} + \lambda_{t} + \mathbf{x}_{it}^{\top}\boldsymbol{\beta} + \varepsilon_{it}, \qquad i = 1, \dots, 29; \quad t = 2010, \dots, 2023
+\label{eq:twfe_base}
+\end{equation}
+Ogni componente dell'equazione~\eqref{eq:twfe_base} svolge un ruolo preciso:
+\begin{itemize}
+    \item $\text{TFR}_{it}$ è il Tasso di Fecondità Totale osservato nel Paese $i$ nell'anno $t$;
+    \item $\alpha_{i}$ è l'\textbf{effetto fisso individuale (Paese)}: un'intercetta specifica per ogni nazione che assorbe tutti i fattori strutturali e culturali che non cambiano nel breve-medio periodo (tradizione religiosa, modello storico di welfare, attitudini verso la famiglia);
+    \item $\lambda_{t}$ è l'\textbf{effetto fisso temporale (Anno)}: un insieme di variabili indicatrici annuali che cattura gli shock comuni a tutta l'Europa in un dato anno (la crisi dei debiti sovrani, la pandemia da COVID-19 del $2020$, l'ondata inflazionistica del $2022\text{--}2023$), evitando che un trend generale europeo venga attribuito erroneamente ai singoli regressori;
+    \item $\mathbf{x}_{it} \in \mathbb{R}^{21}$ è il vettore dei $21$ indicatori socio-economici validati e $\boldsymbol{\beta}$ misura l'effetto medio netto di ciascun indicatore sul TFR;
+    \item $\varepsilon_{it}$ è il termine di errore idiosincratico, che raccoglie le fluttuazioni residue specifiche del singolo Paese in un singolo anno.
+\end{itemize}
+
+Per costruire un'evidenza empirica solida e trasparente, il capitolo procede in tre tappe: (i) confronto tra quattro stimatori panel alternativi e verifica tramite test formali di quale modello e quali errori standard siano statisticamente corretti; (ii) introduzione dei ritardi temporali ($t-1$ e $t-2$) per tenere conto dei tempi fisiologici di pianificazione e gestazione; (iii) scomposizione della fecondità tra primo figlio (\texttt{tfr\_1}) e secondo figlio (\texttt{tfr\_2}) per distinguere gli ostacoli all'ingresso nella genitorialità da quelli che frenano l'allargamento della famiglia.
+
+\section{Scelta dello Stimatore e Diagnostica dei Residui}
+\label{sec:modelli_statici}
+
+\subsection{I Quattro Stimatori a Confronto}
+\label{subsec:quattro_stimatori}
+
+Prima di adottare il modello TWFE dell'equazione~\eqref{eq:twfe_base}, stimiamo quattro specificazioni panel progressivamente più flessibili per verificare la sensibilità dei risultati alle ipotesi sulla struttura dei dati:
+\begin{enumerate}
+    \item \textbf{Pooled OLS:} tratta le $406$ osservazioni come un unico campione indistinto, ignorando sia l'identità dei Paesi sia l'anno di osservazione ($\alpha_i = \alpha$, $\lambda_t = 0$). È il punto di partenza più semplice, ma risulta distorto se esistono differenze strutturali tra nazioni.
+    \item \textbf{One-Way Fixed Effects (FE):} introduce l'intercetta nazionale $\alpha_i$, eliminando ogni distorsione dovuta alle caratteristiche fisse di ciascun Paese, ma non controlla ancora per gli shock comuni di calendario ($\lambda_t = 0$).
+    \item \textbf{Random Effects (RE):} modella le differenze tra Paesi $\alpha_i$ come variabili casuali anziché come parametri fissi. È più efficiente del \textit{One-Way FE}, ma resta valido solo a condizione che le caratteristiche non osservate dei Paesi siano totalmente incorrelate con i regressori economici $\mathbf{x}_{it}$ — un'ipotesi molto restrittiva in ambito socio-demografico.
+    \item \textbf{Two-Way Fixed Effects (TWFE):} combina contemporaneamente gli effetti fissi Paese ($\alpha_i$) e gli effetti fissi Anno ($\lambda_t$), isolando esclusivamente le variazioni interne a ciascun Paese al netto del ciclo macroeconomico europeo.
+\end{enumerate}
+
+\subsection{Guida ai Test Formali di Specificazione e Diagnostica}
+\label{subsec:validazione_twfe}
+
+La scelta tra i quattro stimatori e la modalità di calcolo degli intervalli di confidenza non sono affidate alla discrezionalità del ricercatore, ma sono guidate da sei test statistici formali riportati nella Tabella~\ref{tab:test_diagnostici}, affiancati dalla verifica della multicollinearità nella Tabella~\ref{tab:vif_twoway}. Di seguito si chiarisce che cosa verifica ciascun test e come viene interpretato il risultato:
+
+\begin{enumerate}
+    \item \textbf{Test $F$ per gli effetti fissi individuali (\textit{One-Way FE} vs \textit{Pooled OLS}):} verifica l'ipotesi nulla $H_0: \alpha_1 = \alpha_2 = \dots = \alpha_{29}$, ovvero che tutti i Paesi abbiano lo stesso livello strutturale di partenza. La statistica $F(28, 356) = 18{,}297$ ($p < 2{,}2 \times 10^{-16}$) rifiuta nettamente $H_0$: le eterogeneità nazionali sono altamente significative e l'uso del \textit{Pooled OLS} produrrebbe stime distorte.
+    \item \textbf{Test di Hausman (\textit{One-Way FE} vs \textit{Random Effects}):} confronta i coefficienti stimati da FE e RE sotto l'ipotesi nulla $H_0: \text{Cov}(\alpha_i, \mathbf{x}_{it}) = 0$, cioè che i fattori culturali e istituzionali non osservati siano indipendenti dalle variabili economiche. Il valore $\chi^2(21) = 41{,}087$ ($p = 0{,}0055 < 0{,}01$) rifiuta l'ipotesi di incorrelazione: lo stimatore \textit{Random Effects} è inconsistente ed è quindi necessario utilizzare gli effetti fissi.
+    \item \textbf{Test $F$ per gli effetti fissi temporali (TWFE vs \textit{One-Way FE}):} verifica l'ipotesi nulla $H_0: \lambda_{2010} = \lambda_{2011} = \dots = \lambda_{2023} = 0$, ossia che non vi siano shock temporali comuni a tutti i Paesi. La statistica $F(13, 343) = 4{,}858$ ($p = 8{,}31 \times 10^{-8}$) rifiuta $H_0$ e dimostra che le dummy annuali sono indispensabili. Inoltre, depurando i dati sia dalle medie nazionali sia dalle medie annuali (trasformazione \textit{Two-Way Within}), il Variance Inflation Factor (VIF) massimo tra tutti i $21$ regressori scende a $3{,}17$ (\texttt{occupazione\_femm\_25\_49}, Tabella~\ref{tab:vif_twoway}), ben al di sotto della soglia critica di $5$ e a conferma dell'assenza di collinearità residua.
+    \item \textbf{Test di Pesaran CD (dipendenza trasversale dei residui):} verifica l'ipotesi nulla $H_0$ di indipendenza tra i residui dei diversi Paesi nello stesso anno. In un panel europeo, crisi finanziarie, pandemie o ondate inflazionistiche colpiscono contemporaneamente più nazioni generando dipendenza cross-sezionale. Nel \textit{One-Way FE} il test restituisce $z = 7{,}074$ ($p = 1{,}51 \times 10^{-12}$), segnalando una forte correlazione spaziale non catturata; nel TWFE la statistica crolla a $z = -2{,}415$ ($p = 0{,}0157$), dimostrando che l'inclusione degli effetti fissi temporali $\lambda_t$ assorbe la quasi totalità degli shock comuni europei.
+    \item \textbf{Test di Breusch-Godfrey / Wooldridge (autocorrelazione seriale):} verifica l'ipotesi nulla $H_0$ di assenza di correlazione temporale tra gli errori $\varepsilon_{it}$ e $\varepsilon_{i,t-1}$ all'interno dello stesso Paese. Il risultato $\chi^2(14) = 185{,}650$ ($p < 2{,}2 \times 10^{-16}$) indica che gli scostamenti della fecondità mostrano forte persistenza nel tempo.
+    \item \textbf{Test di Breusch-Pagan studentizzato (eteroschedasticità):} verifica l'ipotesi nulla $H_0$ di varianza costante degli errori tra tutti i Paesi e gli anni. Il valore $\text{BP}(21) = 54{,}657$ ($p = 7{,}93 \times 10^{-5}$) rifiuta l'omoschedasticità, evidenziando che la variabilità dei residui differisce tra le economie europee.
+\end{enumerate}
+
+\textbf{Implicazione per l'inferenza:} la presenza congiunta di autocorrelazione seriale ed eteroschedasticità non altera la correttezza delle stime puntuali dei coefficienti $\hat{\boldsymbol{\beta}}$, ma renderebbe troppo ottimistici (sottostimati) gli errori standard classici. Per garantire test $t$ e intervalli di confidenza pienamente affidabili, tutta l'inferenza del capitolo viene condotta tramite gli \textbf{errori standard robusti clusterizzati a livello di Paese secondo lo stimatore di Arellano} (correzione per piccoli campioni \texttt{HC1}), che consentono ai residui di essere arbitrariamente eteroschedastici e correlati nel tempo all'interno di ciascuna nazione.
+
+\input{10_images/tables/03_Modelli_Panel/tab_test_diagnostici.tex}
+
+\input{10_images/tables/03_Modelli_Panel/tab_vif_twoway.tex}
+
+\section{Risultati dei Modelli Statici ed Effetti Fissi Stimati}
+\label{sec:risultati_statici}
+
+\subsection{Le Determinanti Significative nel Modello TWFE}
+\label{subsec:confronto_statici}
+
+Le Tabelle~\ref{tab:confronto_4_modelli} e~\ref{tab:fit_4_modelli} e la Figura~\ref{fig:confronto_4_modelli} mettono a confronto le stime ottenute con i quattro stimatori panel su \texttt{tfr\_tot}. Il modello di riferimento TWFE spiega quasi la metà della variabilità interna ai Paesi nel periodo osservato ($R^{2}_{\text{within}} = 0{,}4776$, $R^{2}_{\text{adj}} = 0{,}3923$) e individua sette determinanti statisticamente significative, raggruppabili in quattro dimensioni strutturali:
+
+\begin{itemize}
+    \item \textbf{Condizioni abitative e congestione urbana:} il sovraffollamento abitativo (\texttt{sovraffollamento\_abitativo}, $\hat{\beta} = -0{,}0088^{***}$, $\text{SE} = 0{,}0024$) è la variabile più solida dell'intera analisi, risultando significativa all'1\% in tutte e quattro le specificazioni. In termini pratici, un aumento di $10$ punti percentuali della quota di popolazione che vive in abitazioni sovraffollate riduce il TFR di circa $0{,}088$ figli per donna. Ad esso si affianca l'effetto negativo della densità abitativa (\texttt{densita\_popolazione}, $\hat{\beta} = -0{,}0005^{**}$, $\text{SE} = 0{,}0002$), che riflette i maggiori costi e vincoli spaziali dei contesti fortemente urbanizzati.
+    \item \textbf{Rinvio della maternità e stabilità familiare:} ogni anno di posticipo dell'età media delle donne al primo parto (\texttt{eta\_primo\_figlio}, $\hat{\beta} = -0{,}0891^{*}$, $\text{SE} = 0{,}0455$; $-0{,}1063^{**}$ nel \textit{One-Way FE}) si associa a una riduzione del TFR di circa $0{,}089$ figli per donna. Questo risultato conferma il cosiddetto effetto \textit{tempo-quantum}: quando l'ingresso nella maternità viene rinviato troppo a lungo, il recupero alle età successive non riesce a compensare integralmente le nascite mancate. Analogamente, una maggiore instabilità coniugale (\texttt{tasso\_divorzi}, $\hat{\beta} = -0{,}0478^{**}$, $\text{SE} = 0{,}0212$) riduce l'orizzonte di stabilità della coppia e frena la fecondità.
+    \item \textbf{Mercato del lavoro e capitale umano femminile:} la disoccupazione femminile (\texttt{disocc\_femm}, $\hat{\beta} = -0{,}0131^{**}$, $\text{SE} = 0{,}0061$) esercita un impatto negativo significativo al 5\%: un incremento di $5$ punti percentuali del tasso di disoccupazione delle donne riduce il TFR di circa $0{,}066$ figli per donna, segnalando che l'incertezza occupazionale e reddituale induce le coppie a rimandare o rinunciare ai figli. Di segno opposto e significativo al 5\% è l'effetto netto dell'istruzione terziaria femminile (\texttt{istruzione\_terz\_f}, $\hat{\beta} = +0{,}0067^{**}$, $\text{SE} = 0{,}0033$): una volta controllato per il trend temporale comune e per l'età al primo parto, una maggiore quota di donne laureate favorisce la fecondità grazie alla maggiore sicurezza lavorativa e capacità economica.
+    \item \textbf{Politiche pubbliche per la famiglia:} la spesa pubblica destinata a famiglia e infanzia in percentuale del PIL (\texttt{spesa\_famiglia\_pil}, $\hat{\beta} = +0{,}0514^{*}$, $\text{SE} = 0{,}0277$; $+0{,}0600^{**}$ nel \textit{One-Way FE}) mostra un effetto espansivo positivo: un incremento di $1$ punto percentuale di PIL investito in politiche familiari innalza il TFR di circa $0{,}051$ figli per donna.
+\end{itemize}
+
+È infine istruttivo osservare come cambia il coefficiente dell'inflazione generale (\texttt{inflazione\_hicp}): nel \textit{One-Way FE} appare fortemente negativo e significativo ($\hat{\beta} = -0{,}0067^{***}$), ma nel TWFE diventa prossimo allo zero e non significativo ($\hat{\beta} = -0{,}0010$). Ciò accade perché l'impennata dei prezzi del $2022\text{--}2023$ è stata uno shock sincrono condiviso da tutta l'Europa, che viene catturato direttamente dagli effetti fissi temporali $\lambda_t$.
+
+\input{10_images/tables/03_Modelli_Panel/tab_confronto_4_modelli.tex}
+
+\input{10_images/tables/03_Modelli_Panel/tab_fit_4_modelli.tex}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{10_images/graphics/03_Modelli_Panel/confronto_4_modelli_ci.png}
+    \caption{Confronto delle stime puntuali e degli intervalli di confidenza al 95\% tra Pooled OLS, One-Way FE, Random Effects e Two-Way FE (SE robusti Arellano).}
+    \label{fig:confronto_4_modelli}
+\end{figure}
+
+\subsection{Lettura degli Effetti Fissi Temporali e Nazionali}
+\label{subsec:effetti_fissi}
+
+La scomposizione delle due componenti non osservate del modello TWFE permette di visualizzare ciò che accade ``dietro le quinte'' dei $21$ regressori:
+\begin{itemize}
+    \item \textbf{Traiettoria degli effetti temporali ($\hat{\lambda}_t$, Figura~\ref{fig:ef_anni_twfe}):} normalizzando il $2010$ a zero, gli effetti fissi annuali mostrano una discesa comune progressiva della fecondità europea lungo l'intero decennio, interrotta soltanto dal breve rimbalzo post-pandemico del $2021$ ($-0{,}162$ rispetto al $-0{,}204$ del $2020$) e seguita da un nuovo brusco arretramento nel biennio $2022\text{--}2023$ (fino a $-0{,}320$ nel $2023$), in concomitanza con l'incertezza geopolitica ed energetica.
+    \item \textbf{Eterogeneità strutturale nazionale ($\hat{\alpha}_i$, Figura~\ref{fig:ef_paesi_twfe}):} esprime lo scarto strutturale di ciascun Paese rispetto alla media europea a parità dei $21$ indicatori osservati, confermando la presenza di fattori culturali e istituzionali profondi che giustificano l'adozione dello stimatore a effetti fissi.
+    \item \textbf{Bontà di adattamento complessiva (Figura~\ref{fig:osservati_vs_predetti}):} confrontando i valori di TFR osservati con quelli predetti dal modello TWFE sull'intero campione ($N = 406$), i punti si dispongono con elevata aderenza attorno alla bisettrice a $45^\circ$, confermando la capacità del modello di replicare con precisione la dinamica storica della fecondità europea.
+\end{itemize}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{10_images/graphics/03_Modelli_Panel/ef_anni_twfe.png}
+    \caption{Effetti fissi temporali stimati nel modello TWFE (base $2010 = 0$).}
+    \label{fig:ef_anni_twfe}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{10_images/graphics/03_Modelli_Panel/ef_paesi_twfe.png}
+    \caption{Effetti fissi individuali per Paese stimati nel modello TWFE (scarto dalla media europea $= 0$).}
+    \label{fig:ef_paesi_twfe}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.88\textwidth]{10_images/graphics/03_Modelli_Panel/osservati_vs_predetti_twfe.png}
+    \caption{Bontà di adattamento complessiva del modello TWFE: TFR osservato rispetto al TFR predetto ($N = 406$).}
+    \label{fig:osservati_vs_predetti}
+\end{figure}
+
+\section{Trasmissione Dinamica: Perché Introdurre i Ritardi ($t-1$ e $t-2$)}
+\label{sec:dinamica_lag}
+
+Nel modello statico dell'equazione~\eqref{eq:twfe_base}, le nascite dell'anno $t$ sono messe in relazione con le condizioni economiche dello stesso anno $t$. Tuttavia, nella realtà demografica esiste uno sfasamento fisiologico inevitabile: tra la decisione di avere un figlio, il concepimento e i nove mesi di gestazione trascorre almeno un anno. Di conseguenza, uno shock sul mercato del lavoro, un aumento dei canoni di affitto o l'introduzione di un sussidio familiare nell'anno $t$ si riflettono nelle statistiche delle nascite soprattutto negli anni $t+1$ e $t+2$.
+
+Per cogliere questa dinamica, le Tabelle~\ref{tab:confronto_lag} e~\ref{tab:fit_lag} e le Figure~\ref{fig:confronto_dinamico_21} e~\ref{fig:traiettoria_dinamica} confrontano il modello contemporaneo ($t$, $N = 406$, $R^{2}_{\text{within}} = 0{,}4776$) con due specificazioni in cui tutti i $21$ regressori vengono ritardati di un anno ($t-1$, $N = 377$, $R^{2}_{\text{within}} = 0{,}4839$) e di due anni ($t-2$, $N = 348$, $R^{2}_{\text{within}} = 0{,}4622$). I risultati confermano pienamente il meccanismo di trasmissione differita:
+
+\begin{itemize}
+    \item \textbf{Amplificazione degli shock occupazionali:} la disoccupazione femminile (\texttt{disocc\_femm}) esercita un freno che cresce progressivamente al passare del tempo, passando da $-0{,}0131^{**}$ al tempo $t$ a $-0{,}0190^{***}$ al ritardo $t-1$, fino a raggiungere $-0{,}0222^{***}$ al ritardo $t-2$. La perdita di occupazione scoraggia immediatamente i concepimenti e si traduce in un calo ancora più marcato delle nascite nei due anni successivi.
+    \item \textbf{Effetto ritardato del costo degli affitti:} l'inflazione dei canoni di locazione (\texttt{inflazione\_affitti}), che appariva non significativa nell'anno contemporaneo ($-0{,}0017$), diventa statisticamente significativa al 5\% sia a un anno di distanza ($-0{,}0035^{**}$ a $t-1$) sia a due anni ($-0{,}0039^{**}$ a $t-2$), confermando che il rincaro dell'abitare erode gradualmente la capacità progettuale delle giovani coppie.
+    \item \textbf{Tempo di reazione delle politiche familiari:} la spesa pubblica per la famiglia (\texttt{spesa\_famiglia\_pil}) raggiunge la sua massima significatività statistica e intensità al ritardo $t-1$ ($\hat{\beta} = +0{,}0532^{**}$, $\text{SE} = 0{,}0243$), esattamente in linea con l'orizzonte temporale necessario affinché il sostegno pubblico si trasformi in nuove nascite.
+    \item \textbf{Persistenza dei vincoli strutturali:} il sovraffollamento abitativo (\texttt{sovraffollamento\_abitativo}: $-0{,}0088^{***}$, $-0{,}0089^{***}$, $-0{,}0078^{***}$), la densità demografica e l'istruzione terziaria femminile ($+0{,}0067^{**}$, $+0{,}0083^{***}$, $+0{,}0089^{***}$) mantengono la propria significatività lungo tutto l'arco biennale, mentre l'effetto del tasso di divorzi si concentra soprattutto nell'immediato ($-0{,}0478^{**}$ al tempo $t$).
+\end{itemize}
+
+\input{10_images/tables/03_Modelli_Panel/tab_confronto_lag.tex}
+
+\input{10_images/tables/03_Modelli_Panel/tab_fit_lag.tex}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{10_images/graphics/03_Modelli_Panel/confronto_dinamico_21_lag.png}
+    \caption{Confronto dinamico completo su tutti i 21 regressori al variare del ritardo ($t$, $t-1$, $t-2$) con intervalli di confidenza al 95\%.}
+    \label{fig:confronto_dinamico_21}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{10_images/graphics/03_Modelli_Panel/traiettoria_dinamica_focus.png}
+    \caption{Traiettoria dinamica degli effetti ($t \rightarrow t-1 \rightarrow t-2$) sulle sei determinanti principali con banda di confidenza al 95\%.}
+    \label{fig:traiettoria_dinamica}
+\end{figure}
+
+\section{Scomposizione per Ordine di Nascita: Primo Figlio vs Secondo Figlio}
+\label{sec:ordine_nascita}
+
+Il Tasso di Fecondità Totale (\texttt{tfr\_tot}) aggrega scelte demografiche profondamente diverse tra loro: decidere di diventare genitori per la prima volta (\texttt{tfr\_1}) risponde a ostacoli di ingresso nella vita adulta, mentre decidere di avere un secondo figlio (\texttt{tfr\_2}) dipende dalla sostenibilità organizzativa ed economica già sperimentata con il primo.
+
+Per verificare questa ipotesi, le Tabelle~\ref{tab:confronto_ordini} e~\ref{tab:fit_ordini} e la Figura~\ref{fig:confronto_ordini} stimano lo stesso modello TWFE separatamente sul TFR del primo ordine ($R^{2}_{\text{within}} = 0{,}3856$) e sul TFR del secondo ordine ($R^{2}_{\text{within}} = 0{,}4434$). Emerge una netta specializzazione delle determinanti:
+
+\begin{itemize}
+    \item \textbf{Barriere specifiche all'ingresso nella genitorialità (\texttt{tfr\_1}):} il divario retributivo di genere (\texttt{gender\_pay\_gap}, $\hat{\beta} = -0{,}0043^{**}$ su \texttt{tfr\_1} contro $+0{,}0007$ non significativo su \texttt{tfr\_2}) e l'alta densità urbana (\texttt{densita\_popolazione}, $-0{,}0003^{***}$ su \texttt{tfr\_1} contro $-0{,}0001$ su \texttt{tfr\_2}) penalizzano in modo mirato il passaggio al primo figlio, segnalando che le asimmetrie salariali iniziali e la congestione delle aree urbane ritardano o bloccano la formazione del primo nucleo familiare.
+    \item \textbf{Leve specifiche per l'allargamento della famiglia (\texttt{tfr\_2}):} la spesa pubblica per la famiglia risulta del tutto ininfluente sul primo figlio (\texttt{tfr\_1} $= -0{,}0021$), ma diventa positiva e significativa al 5\% sul secondo figlio (\texttt{tfr\_2} $= +0{,}0208^{**}$ in percentuale del PIL e $+0{,}0001^{**}$ in PPS pro capite). Allo stesso modo, il rinvio dell'età al primo parto (\texttt{eta\_primo\_figlio} $= -0{,}0390^{**}$) e la disoccupazione femminile (\texttt{disocc\_femm} $= -0{,}0056^{**}$) incidono in misura statisticamente significativa soprattutto sul secondo ordine di nascita: avere il primo figlio più tardi o affrontare precarietà lavorativa comprime la finestra biologica ed economica disponibile per il secondo.
+    \item \textbf{Vincoli e risorse trasversali a entrambi gli ordini:} il sovraffollamento abitativo (\texttt{sovraffollamento\_abitativo}: $-0{,}0041^{***}$ su \texttt{tfr\_1} e $-0{,}0033^{***}$ su \texttt{tfr\_2}), l'instabilità coniugale (\texttt{tasso\_divorzi}: $-0{,}0244^{***}$ su \texttt{tfr\_1} e $-0{,}0169^{**}$ su \texttt{tfr\_2}) e l'istruzione terziaria femminile ($+0{,}0031^{*}$ su \texttt{tfr\_1} e $+0{,}0026^{**}$ su \texttt{tfr\_2}) agiscono nella stessa direzione su entrambe le scelte riproduttive, confermandosi fattori portanti dell'intero equilibrio demografico europeo.
+\end{itemize}
+
+\input{10_images/tables/03_Modelli_Panel/tab_confronto_ordini.tex}
+
+\input{10_images/tables/03_Modelli_Panel/tab_fit_ordini.tex}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{10_images/graphics/03_Modelli_Panel/confronto_ordini_ci.png}
+    \caption{Determinanti della fecondità per ordine di nascita (\texttt{tfr\_1} vs \texttt{tfr\_2}) nel modello TWFE con intervalli di confidenza al 95\%.}
+    \label{fig:confronto_ordini}
+\end{figure}
+% ==============================================================================
 % CAPITOLI 2, 3 E CONCLUSIONI
 % ==============================================================================
 % \chapter{Analisi Econometrica Panel}
