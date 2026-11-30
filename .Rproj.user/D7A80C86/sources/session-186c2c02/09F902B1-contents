@@ -3,7 +3,7 @@
 # Input:  panel_tesi_0NA_definitivo.csv (N = 29 Paesi, 2010-2023, NT = 406)
 # Output: Stampe diagnostiche complete su console R e 7 grafici in RStudio Plots
 #         8 tabelle LaTeX in 10_images/tables/03_Modelli_Panel/
-#         7 grafici PNG in 10_images/graphics/03_Modelli_Panel/
+#         7 grafici PNG ad alta leggibilità A4 in 10_images/graphics/03_Modelli_Panel/
 # ==============================================================================
 
 library(dplyr)
@@ -12,6 +12,7 @@ library(lmtest)
 library(sandwich)
 library(car)
 library(ggplot2)
+library(scales)
 library(knitr)
 
 # 1. Caricamento dataset e dichiarazione struttura Panel (N = 29, T = 14)
@@ -37,6 +38,24 @@ format_coef <- function(ct_obj, vars) {
     stars <- ifelse(p < 0.01, "***", ifelse(p < 0.05, "**", ifelse(p < 0.10, "*", "")))
     sprintf("%.4f%s (%.4f)", b, stars, se)
   })
+}
+
+# Tema grafico ad alto contrasto calibrato per stampa A4 verticale (scala 1:1)
+tema_tesi <- function(base_size = 11.5) {
+  theme_bw(base_size = base_size) +
+    theme(
+      plot.title       = element_text(face = "bold", size = base_size + 1.5, color = "grey10"),
+      plot.subtitle    = element_text(size = base_size - 1.5, color = "grey30", margin = margin(b = 8)),
+      axis.title       = element_text(face = "bold", size = base_size - 0.5, color = "grey15"),
+      axis.text        = element_text(size = base_size - 1.5, color = "grey15"),
+      legend.title     = element_text(face = "bold", size = base_size - 1, color = "grey15"),
+      legend.text      = element_text(size = base_size - 1.5, color = "grey15"),
+      legend.position  = "bottom",
+      strip.background = element_rect(fill = "grey94", color = "grey75"),
+      strip.text       = element_text(face = "bold", size = base_size - 1.5, color = "grey10"),
+      panel.grid.minor = element_blank(),
+      panel.grid.major = element_line(color = "grey88", linewidth = 0.4)
+    )
 }
 
 # ==============================================================================
@@ -138,34 +157,40 @@ df_ef_anni <- data.frame(
   Effetto_Tempo = as.numeric(ef_anni) - as.numeric(ef_anni)[1]
 )
 
-print(
-  ggplot(df_ef_anni, aes(x = Anno, y = Effetto_Tempo)) +
-    geom_hline(yintercept = 0, linetype = "dashed", color = "grey60") +
-    geom_line(color = "#B2182B", linewidth = 1.1) +
-    geom_point(color = "#B2182B", size = 3) +
-    geom_text(aes(label = round(Effetto_Tempo, 3)), vjust = -0.8, size = 3) +
-    scale_x_continuous(breaks = 2010:2023) +
-    labs(
-      title = "Effetti Fissi Temporali Stimati nel Modello TWFE (Base: 2010 = 0)",
-      subtitle = "Variazione media comune del TFR europeo al netto dei 21 regressori e degli effetti Paese",
-      x = "Anno",
-      y = "Effetto Fisso Temporale (Delta TFR vs 2010)"
-    ) +
-    theme_minimal()
-)
+g1_ef_anni <- ggplot(df_ef_anni, aes(x = Anno, y = Effetto_Tempo)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey45", linewidth = 0.7) +
+  geom_line(color = "#B2182B", linewidth = 1.2) +
+  geom_point(color = "#B2182B", size = 3.2) +
+  geom_text(
+    aes(
+      label = sprintf("%.3f", Effetto_Tempo),
+      vjust = ifelse(Anno %in% c(2011, 2013, 2015, 2020, 2022, 2023), 1.8, -1.1)
+    ),
+    size = 3.2, fontface = "bold", color = "grey15"
+  ) +
+  scale_x_continuous(breaks = 2010:2023) +
+  scale_y_continuous(expand = expansion(mult = c(0.18, 0.16))) +
+  labs(
+    title = "Effetti Fissi Temporali Stimati nel Modello TWFE (Base: 2010 = 0)",
+    subtitle = "Variazione media comune del TFR europeo al netto dei 21 regressori e degli effetti Paese",
+    x = "Anno",
+    y = "Effetto Fisso Temporale (Delta TFR vs 2010)"
+  ) +
+  tema_tesi(base_size = 11.5) +
+  theme(axis.text.x = element_text(angle = 35, hjust = 1))
+
+print(g1_ef_anni)
 
 # ==============================================================================
 # 7. ESTENSIONE A: TWFE CONTEMPORANEO (t) VS RITARDATI (t - 1 E t - 2)
 # ==============================================================================
 
-# Ritardo t - 1
 regressori_lag1 <- paste0("lag(", regressori_sel, ", 1)")
 form_lag1 <- as.formula(paste("tfr_tot ~", paste(regressori_lag1, collapse = " + ")))
 mod_twfe_lag1 <- plm(form_lag1, data = pdata, model = "within", effect = "twoways")
 rob_twfe_lag1 <- coeftest(mod_twfe_lag1, vcov = vcovHC(mod_twfe_lag1, method = "arellano", type = "HC1", cluster = "group"))
 rownames(rob_twfe_lag1) <- regressori_sel
 
-# Ritardo t - 2
 regressori_lag2 <- paste0("lag(", regressori_sel, ", 2)")
 form_lag2 <- as.formula(paste("tfr_tot ~", paste(regressori_lag2, collapse = " + ")))
 mod_twfe_lag2 <- plm(form_lag2, data = pdata, model = "within", effect = "twoways")
@@ -253,23 +278,23 @@ df_plot_ordini <- rbind(
   estrai_ci(rob_twfe_2, "TFR Secondo Figlio (tfr_2)")
 )
 
-print(
-  ggplot(df_plot_ordini, aes(x = Stima, y = reorder(Variabile, abs(Stima)), color = Modello)) +
-    geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
-    geom_errorbar(aes(xmin = CI_low, xmax = CI_high), width = 0.22,
-                  orientation = "y", position = position_dodge(width = 0.5), linewidth = 0.8) +
-    geom_point(position = position_dodge(width = 0.5), size = 2.8) +
-    scale_color_manual(values = c("TFR Primo Figlio (tfr_1)" = "#2166AC",
-                                  "TFR Secondo Figlio (tfr_2)" = "#B2182B")) +
-    labs(
-      title = "Determinanti della Fecondità per Ordine di Nascita (TWFE, IC 95%)",
-      subtitle = "Confronto tra passaggio al primo figlio (tfr_1) e al secondo figlio (tfr_2)",
-      x = "Coefficiente Stimato (con Intervallo di Confidenza al 95%)",
-      y = ""
-    ) +
-    theme_minimal() +
-    theme(legend.position = "bottom")
-)
+g2_ordini <- ggplot(df_plot_ordini, aes(x = Stima, y = reorder(Variabile, abs(Stima)), color = Modello)) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey45", linewidth = 0.7) +
+  geom_errorbar(aes(xmin = CI_low, xmax = CI_high), width = 0.28,
+                orientation = "y", position = position_dodge(width = 0.55), linewidth = 0.95) +
+  geom_point(position = position_dodge(width = 0.55), size = 3.0) +
+  scale_color_manual(values = c("TFR Primo Figlio (tfr_1)" = "#2166AC",
+                                "TFR Secondo Figlio (tfr_2)" = "#B2182B")) +
+  labs(
+    title = "Determinanti della Fecondità per Ordine di Nascita (TWFE, IC 95%)",
+    subtitle = "Confronto tra passaggio al primo figlio (tfr_1) e al secondo figlio (tfr_2)",
+    x = "Coefficiente Stimato (con Intervallo di Confidenza al 95%)",
+    y = NULL,
+    color = NULL
+  ) +
+  tema_tesi(base_size = 11.5)
+
+print(g2_ordini)
 
 # ==============================================================================
 # 9. GRAFICI AGGIUNTIVI PER IL CAPITOLO ECONOMETRICO
@@ -298,27 +323,28 @@ df_plot_4mod <- rbind(
   estrai_mod_plot(rob_twfe,   "4. Two-Way FE (TWFE)")
 )
 
-print(
-  ggplot(df_plot_4mod, aes(x = Stima, y = Variabile, color = Modello)) +
-    geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
-    geom_errorbar(aes(xmin = CI_low, xmax = CI_high), width = 0.25,
-                  orientation = "y", position = position_dodge(width = 0.6), linewidth = 0.7) +
-    geom_point(position = position_dodge(width = 0.6), size = 2.4) +
-    scale_color_manual(values = c(
-      "1. Pooled OLS"        = "#969696",
-      "2. One-Way FE"        = "#4393C3",
-      "3. Random Effects"    = "#74C476",
-      "4. Two-Way FE (TWFE)" = "#B2182B"
-    )) +
-    labs(
-      title = "Confronto delle Stime tra Specificazioni Panel (IC 95% Arellano)",
-      subtitle = "Sensibilità dei coefficienti all'introduzione degli effetti fissi Paese e Anno",
-      x = "Coefficiente Stimato",
-      y = ""
-    ) +
-    theme_minimal() +
-    theme(legend.position = "bottom")
-)
+g3_4mod <- ggplot(df_plot_4mod, aes(x = Stima, y = Variabile, color = Modello)) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey45", linewidth = 0.7) +
+  geom_errorbar(aes(xmin = CI_low, xmax = CI_high), width = 0.30,
+                orientation = "y", position = position_dodge(width = 0.65), linewidth = 0.9) +
+  geom_point(position = position_dodge(width = 0.65), size = 2.7) +
+  scale_color_manual(values = c(
+    "1. Pooled OLS"        = "#636363",
+    "2. One-Way FE"        = "#2166AC",
+    "3. Random Effects"    = "#1B7837",
+    "4. Two-Way FE (TWFE)" = "#B2182B"
+  )) +
+  guides(color = guide_legend(nrow = 2, byrow = TRUE)) +
+  labs(
+    title = "Confronto delle Stime tra Specificazioni Panel (IC 95% Arellano)",
+    subtitle = "Sensibilità dei coefficienti all'introduzione degli effetti fissi Paese e Anno",
+    x = "Coefficiente Stimato (IC 95%)",
+    y = NULL,
+    color = NULL
+  ) +
+  tema_tesi(base_size = 11.5)
+
+print(g3_4mod)
 
 # --- GRAFICO 4: Effetti Fissi Individuali per Paese nel TWFE (Eterogeneità Strutturale) ---
 ef_paesi <- fixef(mod_twfe, effect = "individual")
@@ -328,23 +354,28 @@ df_ef_paesi <- data.frame(
 ) %>%
   arrange(Effetto_Paese)
 
-print(
-  ggplot(df_ef_paesi, aes(x = Effetto_Paese, y = reorder(Paese, Effetto_Paese),
-                          fill = Effetto_Paese > 0)) +
-    geom_vline(xintercept = 0, linetype = "dashed", color = "grey40") +
-    geom_col(width = 0.72, show.legend = FALSE) +
-    geom_text(aes(label = sprintf("%+.3f", Effetto_Paese),
-                  hjust = ifelse(Effetto_Paese >= 0, -0.15, 1.15)), size = 2.9) +
-    scale_fill_manual(values = c("TRUE" = "#2166AC", "FALSE" = "#B2182B")) +
-    scale_x_continuous(expand = expansion(mult = c(0.15, 0.15))) +
-    labs(
-      title = "Effetti Fissi Individuali Stimati nel Modello TWFE (Scarto dalla Media UE = 0)",
-      subtitle = "Componente strutturale non osservata del TFR nazionale a parità di 21 regressori",
-      x = "Effetto Fisso Nazionale (Delta TFR rispetto alla media europea)",
-      y = "Paese"
-    ) +
-    theme_minimal()
-)
+g4_ef_paesi <- ggplot(df_ef_paesi, aes(x = Effetto_Paese, y = reorder(Paese, Effetto_Paese),
+                                       fill = Effetto_Paese > 0)) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey35", linewidth = 0.7) +
+  geom_col(width = 0.74, show.legend = FALSE) +
+  geom_text(
+    aes(
+      label = sprintf("%+.3f", Effetto_Paese),
+      hjust = ifelse(Effetto_Paese >= 0, -0.15, 1.15)
+    ),
+    size = 3.1, fontface = "bold", color = "grey15"
+  ) +
+  scale_fill_manual(values = c("TRUE" = "#2166AC", "FALSE" = "#B2182B")) +
+  scale_x_continuous(expand = expansion(mult = c(0.18, 0.18))) +
+  labs(
+    title = "Effetti Fissi Individuali Stimati nel Modello TWFE (Media UE = 0)",
+    subtitle = "Componente strutturale non osservata del TFR nazionale a parità di 21 regressori",
+    x = "Effetto Fisso Nazionale (Delta TFR rispetto alla media europea)",
+    y = "Paese"
+  ) +
+  tema_tesi(base_size = 11)
+
+print(g4_ef_paesi)
 
 # --- GRAFICO 5: Confronto Dinamico Completo (Tutti i 21 Regressori: t, t - 1, t - 2) ---
 estrai_tutti_lag <- function(ct_obj, nome_mod) {
@@ -364,31 +395,33 @@ df_plot_lag_all <- rbind(
   estrai_tutti_lag(rob_twfe_lag2, "3. Ritardato (t - 2)")
 )
 
-print(
-  ggplot(df_plot_lag_all, aes(x = Stima, y = Modello, color = Modello)) +
-    geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
-    geom_errorbar(aes(xmin = CI_low, xmax = CI_high), width = 0.25,
-                  orientation = "y", linewidth = 0.75) +
-    geom_point(size = 2.3) +
-    facet_wrap(~ Variabile, scales = "free_x", ncol = 3) +
-    scale_color_manual(values = c(
-      "1. Contemporaneo (t)" = "#08306B",
-      "2. Ritardato (t - 1)" = "#D95F02",
-      "3. Ritardato (t - 2)" = "#1B9E77"
-    )) +
-    labs(
-      title = "Confronto Dinamico su Tutti i 21 Regressori: Lag t, t - 1 e t - 2",
-      subtitle = "Stime puntualizzate e intervalli di confidenza al 95% (SE robusti Arellano, scale libere per variabile)",
-      x = "Coefficiente Stimato",
-      y = ""
-    ) +
-    theme_minimal() +
-    theme(
-      legend.position = "bottom",
-      axis.text.y = element_blank(),
-      strip.text = element_text(size = 8.5, face = "bold")
-    )
-)
+g5_lag_all <- ggplot(df_plot_lag_all, aes(x = Stima, y = Modello, color = Modello)) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey45", linewidth = 0.65) +
+  geom_errorbar(aes(xmin = CI_low, xmax = CI_high), width = 0.28,
+                orientation = "y", linewidth = 0.85) +
+  geom_point(size = 2.4) +
+  facet_wrap(~ Variabile, scales = "free_x", ncol = 2) +
+  scale_x_continuous(breaks = scales::breaks_pretty(n = 3)) +
+  scale_color_manual(values = c(
+    "1. Contemporaneo (t)" = "#08306B",
+    "2. Ritardato (t - 1)" = "#D95F02",
+    "3. Ritardato (t - 2)" = "#1B9E77"
+  )) +
+  labs(
+    title = "Confronto Dinamico su Tutti i 21 Regressori: Lag t, t - 1 e t - 2",
+    subtitle = "Stime puntuali e IC 95% (SE robusti Arellano, scale orizzontali libere per variabile)",
+    x = "Coefficiente Stimato",
+    y = NULL,
+    color = NULL
+  ) +
+  tema_tesi(base_size = 10.5) +
+  theme(
+    axis.text.y = element_blank(),
+    axis.ticks.y = element_blank(),
+    strip.text = element_text(size = 9, face = "bold")
+  )
+
+print(g5_lag_all)
 
 # --- GRAFICO 6: Traiettoria Dinamica degli Effetti (t -> t - 1 -> t - 2) ---
 vars_lag_focus <- c("eta_primo_figlio", "sovraffollamento_abitativo", "disocc_femm",
@@ -402,23 +435,23 @@ df_traj_lag <- df_plot_lag_all %>%
     Modello == "3. Ritardato (t - 2)" ~ 2
   ))
 
-print(
-  ggplot(df_traj_lag, aes(x = Lag_Num, y = Stima)) +
-    geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
-    geom_ribbon(aes(ymin = CI_low, ymax = CI_high), fill = "#2166AC", alpha = 0.18) +
-    geom_line(color = "#08306B", linewidth = 1) +
-    geom_point(color = "#B2182B", size = 2.8) +
-    facet_wrap(~ Variabile, scales = "free_y", ncol = 3) +
-    scale_x_continuous(breaks = c(0, 1, 2), labels = c("t (0)", "t - 1", "t - 2")) +
-    labs(
-      title = "Traiettoria Dinamica degli Effetti al Variare del Ritardo (t, t - 1, t - 2)",
-      subtitle = "Evoluzione del coefficiente stimato con banda di confidenza al 95% (SE Arellano)",
-      x = "Ritardo Temporale del Regressore",
-      y = "Coefficiente Stimato"
-    ) +
-    theme_minimal() +
-    theme(strip.text = element_text(size = 9.5, face = "bold"))
-)
+g6_traj <- ggplot(df_traj_lag, aes(x = Lag_Num, y = Stima)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey45", linewidth = 0.65) +
+  geom_ribbon(aes(ymin = CI_low, ymax = CI_high), fill = "#2166AC", alpha = 0.22) +
+  geom_line(color = "#08306B", linewidth = 1.1) +
+  geom_point(color = "#B2182B", size = 3.0) +
+  facet_wrap(~ Variabile, scales = "free_y", ncol = 2) +
+  scale_x_continuous(breaks = c(0, 1, 2), labels = c("t (0)", "t - 1", "t - 2")) +
+  scale_y_continuous(breaks = scales::breaks_pretty(n = 4)) +
+  labs(
+    title = "Traiettoria Dinamica degli Effetti al Variare del Ritardo (t, t - 1, t - 2)",
+    subtitle = "Evoluzione del coefficiente stimato con banda di confidenza al 95% (SE Arellano)",
+    x = "Ritardo Temporale del Regressore",
+    y = "Coefficiente Stimato"
+  ) +
+  tema_tesi(base_size = 11)
+
+print(g6_traj)
 
 # --- GRAFICO 7: Osservati vs Predetti (Bontà di Adattamento Complessiva TWFE) ---
 df_fit <- data.frame(
@@ -428,21 +461,21 @@ df_fit <- data.frame(
   Predetto  = as.numeric(pdata$tfr_tot - residuals(mod_twfe))
 )
 
-print(
-  ggplot(df_fit, aes(x = Predetto, y = Osservato)) +
-    geom_abline(intercept = 0, slope = 1, linetype = "dashed", color = "#B2182B", linewidth = 0.9) +
-    geom_point(alpha = 0.65, color = "#2166AC", size = 2.2) +
-    labs(
-      title = "Bontà di Adattamento del Modello TWFE: TFR Osservato vs Predetto",
-      subtitle = "Inclusi effetti fissi Paese e Anno (N = 406 osservazioni, linea rossa: bisettrice 45°)",
-      x = "TFR Predetto dal Modello TWFE",
-      y = "TFR Osservato"
-    ) +
-    theme_minimal()
-)
+g7_fit <- ggplot(df_fit, aes(x = Predetto, y = Osservato)) +
+  geom_abline(intercept = 0, slope = 1, linetype = "dashed", color = "#B2182B", linewidth = 1.0) +
+  geom_point(alpha = 0.72, color = "#2166AC", size = 2.4) +
+  labs(
+    title = "Bontà di Adattamento del Modello TWFE: TFR Osservato vs Predetto",
+    subtitle = "Inclusi effetti fissi Paese e Anno (N = 406 osservazioni, linea rossa: bisettrice 45°)",
+    x = "TFR Predetto dal Modello TWFE",
+    y = "TFR Osservato"
+  ) +
+  tema_tesi(base_size = 11.5)
+
+print(g7_fit)
 
 # ==============================================================================
-# 10. ESPORTAZIONE TABELLE (.tex) E GRAFICI (.png) PER OVERLEAF
+# 10. ESPORTAZIONE TABELLE (.tex) E GRAFICI (.png A SCALA 1:1 PER A4 VERTICALE)
 # ==============================================================================
 
 dir_tab_03 <- file.path("10_images", "tables", "03_Modelli_Panel")
@@ -471,7 +504,6 @@ salva_tabella_tex_03 <- function(df, nome_file, caption, label, longtable = FALS
 
 # --- 10.1 Tabelle LaTeX ---
 
-# 1. Tabella test formali di specificazione e diagnostica dei residui
 f_ind   <- pFtest(mod_fe, mod_pooled)
 f_time  <- pFtest(mod_twfe, mod_fe)
 haus    <- phtest(mod_fe, mod_re)
@@ -520,7 +552,6 @@ salva_tabella_tex_03(
   fit_width = TRUE
 )
 
-# 2. Tabella VIF Two-Way Within (21 regressori)
 vif_tw_ord <- sort(vif_tw, decreasing = TRUE)
 tabella_vif_tw <- data.frame(
   Variabile            = names(vif_tw_ord),
@@ -537,7 +568,6 @@ salva_tabella_tex_03(
   label     = "vif_twoway"
 )
 
-# 3. Tabella comparata dei 4 modelli statici e statistiche di adattamento
 tab_mod_export <- tabella_modelli %>%
   rename(
     `Pooled OLS`     = Pooled_OLS,
@@ -564,218 +594,7 @@ salva_tabella_tex_03(
   label     = "fit_4_modelli"
 )
 
-# 4. Tabella confronto dinamico (t, t-1, t-2) e statistiche di adattamento
 tab_lag_export <- tabella_lag %>%
   rename(
     `TWFE Contemp. (t)`    = TWFE_Contemp_t,
-    `TWFE Ritardato (t-1)` = TWFE_Ritardato_t1,
-    `TWFE Ritardato (t-2)` = TWFE_Ritardato_t2
-  )
-
-salva_tabella_tex_03(
-  df        = tab_lag_export,
-  nome_file = "tab_confronto_lag.tex",
-  caption   = "Stime TWFE con specificazione contemporanea ($t$) e ritardata ($t-1$ e $t-2$) su \\texttt{tfr\\_tot}",
-  label     = "confronto_lag",
-  fit_width = TRUE
-)
-
-fit_lag <- data.frame(
-  Specificazione = c("TWFE Contemporaneo (t)", "TWFE Ritardato (t-1)", "TWFE Ritardato (t-2)"),
-  `R2 Within`    = round(c(summary(mod_twfe)$r.squared["rsq"],
-                           summary(mod_twfe_lag1)$r.squared["rsq"],
-                           summary(mod_twfe_lag2)$r.squared["rsq"]), 4),
-  `Adj. R2`      = round(c(summary(mod_twfe)$r.squared["adjrsq"],
-                           summary(mod_twfe_lag1)$r.squared["adjrsq"],
-                           summary(mod_twfe_lag2)$r.squared["adjrsq"]), 4),
-  Osservazioni   = c(nobs(mod_twfe), nobs(mod_twfe_lag1), nobs(mod_twfe_lag2)),
-  check.names    = FALSE
-)
-
-salva_tabella_tex_03(
-  df        = fit_lag,
-  nome_file = "tab_fit_lag.tex",
-  caption   = "Statistiche di adattamento del modello TWFE al variare del ritardo temporale",
-  label     = "fit_lag"
-)
-
-# 5. Tabella scomposizione per ordine di nascita (tfr_tot, tfr_1, tfr_2) e adattamento
-tab_ord_export <- tabella_ordini %>%
-  rename(
-    `TFR Totale`         = TFR_Totale,
-    `TFR Primo Figlio`   = TFR_Primo_Figlio,
-    `TFR Secondo Figlio` = TFR_Secondo_Figlio
-  )
-
-salva_tabella_tex_03(
-  df        = tab_ord_export,
-  nome_file = "tab_confronto_ordini.tex",
-  caption   = "Stime TWFE disaggregate per ordine di nascita: fecondità totale (\\texttt{tfr\\_tot}), primo figlio (\\texttt{tfr\\_1}) e secondo figlio (\\texttt{tfr\\_2})",
-  label     = "confronto_ordini",
-  fit_width = TRUE
-)
-
-fit_ordini <- data.frame(
-  `Variabile Dipendente` = c("tfr_tot (Totale)", "tfr_1 (Primo figlio)", "tfr_2 (Secondo figlio)"),
-  `R2 Within`            = round(c(summary(mod_twfe)$r.squared["rsq"],
-                                   summary(mod_twfe_1)$r.squared["rsq"],
-                                   summary(mod_twfe_2)$r.squared["rsq"]), 4),
-  `Adj. R2`              = round(c(summary(mod_twfe)$r.squared["adjrsq"],
-                                   summary(mod_twfe_1)$r.squared["adjrsq"],
-                                   summary(mod_twfe_2)$r.squared["adjrsq"]), 4),
-  Osservazioni           = c(nobs(mod_twfe), nobs(mod_twfe_1), nobs(mod_twfe_2)),
-  check.names            = FALSE
-)
-
-salva_tabella_tex_03(
-  df        = fit_ordini,
-  nome_file = "tab_fit_ordini.tex",
-  caption   = "Statistiche di adattamento delle stime TWFE per ordine di nascita",
-  label     = "fit_ordini"
-)
-
-# --- 10.2 Grafici PNG (300 dpi) ---
-
-# Grafico 1: Effetti fissi temporali TWFE
-g1_ef_anni <- ggplot(df_ef_anni, aes(x = Anno, y = Effetto_Tempo)) +
-  geom_hline(yintercept = 0, linetype = "dashed", color = "grey60") +
-  geom_line(color = "#B2182B", linewidth = 1.1) +
-  geom_point(color = "#B2182B", size = 3) +
-  geom_text(aes(label = round(Effetto_Tempo, 3)), vjust = -0.8, size = 3) +
-  scale_x_continuous(breaks = 2010:2023) +
-  labs(
-    title = "Effetti Fissi Temporali Stimati nel Modello TWFE (Base: 2010 = 0)",
-    subtitle = "Variazione media comune del TFR europeo al netto dei 21 regressori e degli effetti Paese",
-    x = "Anno",
-    y = "Effetto Fisso Temporale (Delta TFR vs 2010)"
-  ) +
-  theme_minimal()
-
-ggsave(file.path(dir_gfx_03, "ef_anni_twfe.png"), plot = g1_ef_anni, width = 10, height = 5.5, dpi = 300, bg = "white")
-
-# Grafico 2: Intervalli di confidenza per ordine di nascita (tfr_1 vs tfr_2)
-g2_ordini <- ggplot(df_plot_ordini, aes(x = Stima, y = reorder(Variabile, abs(Stima)), color = Modello)) +
-  geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
-  geom_errorbar(aes(xmin = CI_low, xmax = CI_high), width = 0.22,
-                orientation = "y", position = position_dodge(width = 0.5), linewidth = 0.8) +
-  geom_point(position = position_dodge(width = 0.5), size = 2.8) +
-  scale_color_manual(values = c("TFR Primo Figlio (tfr_1)" = "#2166AC",
-                                "TFR Secondo Figlio (tfr_2)" = "#B2182B")) +
-  labs(
-    title = "Determinanti della Fecondità per Ordine di Nascita (TWFE, IC 95%)",
-    subtitle = "Confronto tra passaggio al primo figlio (tfr_1) e al secondo figlio (tfr_2)",
-    x = "Coefficiente Stimato (con Intervallo di Confidenza al 95%)",
-    y = ""
-  ) +
-  theme_minimal() +
-  theme(legend.position = "bottom")
-
-ggsave(file.path(dir_gfx_03, "confronto_ordini_ci.png"), plot = g2_ordini, width = 10, height = 6, dpi = 300, bg = "white")
-
-# Grafico 3: Confronto Coefficienti tra i 4 Modelli Panel
-g3_4mod <- ggplot(df_plot_4mod, aes(x = Stima, y = Variabile, color = Modello)) +
-  geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
-  geom_errorbar(aes(xmin = CI_low, xmax = CI_high), width = 0.25,
-                orientation = "y", position = position_dodge(width = 0.6), linewidth = 0.7) +
-  geom_point(position = position_dodge(width = 0.6), size = 2.4) +
-  scale_color_manual(values = c(
-    "1. Pooled OLS"        = "#969696",
-    "2. One-Way FE"        = "#4393C3",
-    "3. Random Effects"    = "#74C476",
-    "4. Two-Way FE (TWFE)" = "#B2182B"
-  )) +
-  labs(
-    title = "Confronto delle Stime tra Specificazioni Panel (IC 95% Arellano)",
-    subtitle = "Sensibilità dei coefficienti all'introduzione degli effetti fissi Paese e Anno",
-    x = "Coefficiente Stimato",
-    y = ""
-  ) +
-  theme_minimal() +
-  theme(legend.position = "bottom")
-
-ggsave(file.path(dir_gfx_03, "confronto_4_modelli_ci.png"), plot = g3_4mod, width = 10, height = 6.5, dpi = 300, bg = "white")
-
-# Grafico 4: Effetti Fissi Individuali per Paese nel TWFE
-g4_ef_paesi <- ggplot(df_ef_paesi, aes(x = Effetto_Paese, y = reorder(Paese, Effetto_Paese),
-                                       fill = Effetto_Paese > 0)) +
-  geom_vline(xintercept = 0, linetype = "dashed", color = "grey40") +
-  geom_col(width = 0.72, show.legend = FALSE) +
-  geom_text(aes(label = sprintf("%+.3f", Effetto_Paese),
-                hjust = ifelse(Effetto_Paese >= 0, -0.15, 1.15)), size = 2.9) +
-  scale_fill_manual(values = c("TRUE" = "#2166AC", "FALSE" = "#B2182B")) +
-  scale_x_continuous(expand = expansion(mult = c(0.15, 0.15))) +
-  labs(
-    title = "Effetti Fissi Individuali Stimati nel Modello TWFE (Scarto dalla Media UE = 0)",
-    subtitle = "Componente strutturale non osservata del TFR nazionale a parità di 21 regressori",
-    x = "Effetto Fisso Nazionale (Delta TFR rispetto alla media europea)",
-    y = "Paese"
-  ) +
-  theme_minimal()
-
-ggsave(file.path(dir_gfx_03, "ef_paesi_twfe.png"), plot = g4_ef_paesi, width = 9.5, height = 7.5, dpi = 300, bg = "white")
-
-# Grafico 5: Confronto Dinamico Completo (Tutti i 21 Regressori)
-g5_lag_all <- ggplot(df_plot_lag_all, aes(x = Stima, y = Modello, color = Modello)) +
-  geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
-  geom_errorbar(aes(xmin = CI_low, xmax = CI_high), width = 0.25,
-                orientation = "y", linewidth = 0.75) +
-  geom_point(size = 2.3) +
-  facet_wrap(~ Variabile, scales = "free_x", ncol = 3) +
-  scale_color_manual(values = c(
-    "1. Contemporaneo (t)" = "#08306B",
-    "2. Ritardato (t - 1)" = "#D95F02",
-    "3. Ritardato (t - 2)" = "#1B9E77"
-  )) +
-  labs(
-    title = "Confronto Dinamico su Tutti i 21 Regressori: Lag t, t - 1 e t - 2",
-    subtitle = "Stime puntualizzate e intervalli di confidenza al 95% (SE robusti Arellano, scale libere per variabile)",
-    x = "Coefficiente Stimato",
-    y = ""
-  ) +
-  theme_minimal() +
-  theme(
-    legend.position = "bottom",
-    axis.text.y = element_blank(),
-    strip.text = element_text(size = 8.5, face = "bold")
-  )
-
-ggsave(file.path(dir_gfx_03, "confronto_dinamico_21_lag.png"), plot = g5_lag_all, width = 11, height = 13, dpi = 300, bg = "white")
-
-# Grafico 6: Traiettoria Dinamica degli Effetti (t -> t - 1 -> t - 2)
-g6_traj <- ggplot(df_traj_lag, aes(x = Lag_Num, y = Stima)) +
-  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
-  geom_ribbon(aes(ymin = CI_low, ymax = CI_high), fill = "#2166AC", alpha = 0.18) +
-  geom_line(color = "#08306B", linewidth = 1) +
-  geom_point(color = "#B2182B", size = 2.8) +
-  facet_wrap(~ Variabile, scales = "free_y", ncol = 3) +
-  scale_x_continuous(breaks = c(0, 1, 2), labels = c("t (0)", "t - 1", "t - 2")) +
-  labs(
-    title = "Traiettoria Dinamica degli Effetti al Variare del Ritardo (t, t - 1, t - 2)",
-    subtitle = "Evoluzione del coefficiente stimato con banda di confidenza al 95% (SE Arellano)",
-    x = "Ritardo Temporale del Regressore",
-    y = "Coefficiente Stimato"
-  ) +
-  theme_minimal() +
-  theme(strip.text = element_text(size = 9.5, face = "bold"))
-
-ggsave(file.path(dir_gfx_03, "traiettoria_dinamica_focus.png"), plot = g6_traj, width = 10.5, height = 6, dpi = 300, bg = "white")
-
-# Grafico 7: Osservati vs Predetti TWFE
-g7_fit <- ggplot(df_fit, aes(x = Predetto, y = Osservato)) +
-  geom_abline(intercept = 0, slope = 1, linetype = "dashed", color = "#B2182B", linewidth = 0.9) +
-  geom_point(alpha = 0.65, color = "#2166AC", size = 2.2) +
-  labs(
-    title = "Bontà di Adattamento del Modello TWFE: TFR Osservato vs Predetto",
-    subtitle = "Inclusi effetti fissi Paese e Anno (N = 406 osservazioni, linea rossa: bisettrice 45°)",
-    x = "TFR Predetto dal Modello TWFE",
-    y = "TFR Osservato"
-  ) +
-  theme_minimal()
-
-ggsave(file.path(dir_gfx_03, "osservati_vs_predetti_twfe.png"), plot = g7_fit, width = 8.5, height = 6, dpi = 300, bg = "white")
-
-cat("\n==============================================================================\n")
-cat("ESPORTAZIONE COMPLETATA:\n")
-cat(" - 8 tabelle .tex salvate in:", normalizePath(dir_tab_03), "\n")
-cat(" - 7 grafici .png salvati in:", normalizePath(dir_gfx_03), "\n")
-cat("==============================================================================\n")
+    `TWFE Ritardato (t-1)` = TWFE_Ritardato_
