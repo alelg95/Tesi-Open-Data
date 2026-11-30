@@ -11,6 +11,8 @@
 \usepackage{array}
 \usepackage{graphicx}
 \usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{placeins}
 \usepackage{hyperref}
 
 \title{Determinanti Socio-Economiche della Denatalità in Europa: Un Approccio Integrato tra Econometria Panel e Machine Learning su Open Data}
@@ -38,7 +40,7 @@ Questo profondo riassetto anagrafico si riverbera inevitabilmente sulla tenuta e
 
 Di pari passo con le trasformazioni macroeconomiche, la denatalità pone una sfida formidabile alla sostenibilità del Welfare State. Il patto intergenerazionale, su cui si fondano le moderne democrazie sociali, rischia infatti di incrinarsi di fronte allo squilibrio crescente tra una base sempre più ristretta di popolazione attiva, chiamata a produrre reddito e gettito fiscale, e una quota sempre più ampia di popolazione inattiva, destinataria di servizi pubblici. Questa dinamica si traduce in una pressione asimmetrica ed economicamente gravosa: da una parte, i sistemi previdenziali faticano a mantenere il proprio equilibrio finanziario; dall'altra, si assiste a un'esplosione della domanda di assistenza sanitaria e di cure a lungo termine, destinate ad assorbire una quota crescente della spesa pubblica.
 
-Tuttavia, la contrazione demografica non si manifesta in modo omogeneo e neutrale, ma agisce come un potente moltiplicatore delle disuguaglianze spaziali. Particolarmente evidente nel contesto italiano, il calo delle nascite si intreccia con dinamiche di spopolamento selettivo, innescando un progressivo abbandono delle aree interne, montane e rurali. Questi territori, colpiti simultaneamente dall'invecchiamento dei residenti e dall'emigrazione giovanile, subiscono una contrazione dei servizi essenziali che ne accelera ulteriormente il declino. Al contrario, si assiste a una concentrazione delle risorse e del capitale umano verso i grandi poli urbani e le cinture metropolitane, capaci di attrarre le fasce più giovani e qualificate della popolazione. Si crea così una forte polarizzazione territoriale, in cui aree marginalizzate rischiano la desertificazione sociale ed economica, mentre i centri urbani si trovano a dover gestire i costi di una crescente congestione.
+Tuttavia, la contrazione demografica non si manifesta in modo omogeneo e neutrale, ma agisce come un potente moltiplicatore delle disuguaglianze spaziali. Particololarmente evidente nel contesto italiano, il calo delle nascite si intreccia con dinamiche di spopolamento selettivo, innescando un progressivo abbandono delle aree interne, montane e rurali. Questi territori, colpiti simultaneamente dall'invecchiamento dei residenti e dall'emigrazione giovanile, subiscono una contrazione dei servizi essenziali che ne accelera ulteriormente il declino. Al contrario, si assiste a una concentrazione delle risorse e del capitale umano verso i grandi poli urbani e le cinture metropolitane, capaci di attrarre le fasce più giovani e qualificate della popolazione. Si crea così una forte polarizzazione territoriale, in cui aree marginalizzate rischiano la desertificazione sociale ed economica, mentre i centri urbani si trovano a dover gestire i costi di una crescente congestione.
 
 In questo quadro, comprendere le determinanti profonde della denatalità cessa di essere un mero esercizio statistico per affermarsi come una priorità analitica e strategica. Indagare i meccanismi che inibiscono la transizione alla genitorialità risulta essenziale per decifrare la traiettoria futura delle economie avanzate e per orientare la formulazione di risposte adeguate a una delle sfide strutturali più urgenti del nostro tempo.
 
@@ -73,10 +75,10 @@ Prendendo le mosse da questa disamina, il presente elaborato analizza le determi
 
 L'elaborato si articola nei seguenti capitoli:
 \begin{itemize}[label={--}, leftmargin=*]
-    \item Capitolo 1 (Potenziali features, costruzione del dataset e analisi esplorativa): traduce le direttrici teoriche della letteratura nell'elenco delle potenziali covariate, documenta lo scaricamento programmatico dagli archivi Open Data Eurostat, il filtraggio di qualità e l'imputazione in due stadi fino al panel bilanciato, neutralizza le collinearità mediante screening VIF ed esplora la struttura latente dei dati tramite Analisi delle Componenti Principali (PCA within).
-    \item Capitolo 2 (Analisi econometrica panel): stima le relazioni strutturali within mediante modelli Two-Way Fixed Effects (TWFE) con standard error robusti clusterizzati per Paese, confrontando specificazioni statiche, dinamiche con ritardi temporali ($t-1$ e $t-2$) e stime disaggregate per ordine di nascita (primo figlio \texttt{tfr\_1} e secondo figlio \texttt{tfr\_2}).
-    \item Capitolo 3 (Modellazione predittiva e Machine Learning out-of-sample): valuta la capacità di generalizzazione fuori campione ($80\%$ training, $20\%$ test, in assenza di data leakage), confrontando quattro architetture (OLS, Ridge Regression, Random Forest e reti neurali Multi-Layer Perceptron) su quattro criteri di selezione delle variabili (set completo, PLS-VIP $> 1$, Lasso 1-SE e selezione econometrica TWFE).
-    \item Conclusioni: sintetizza i risultati emersi lungo il doppio binario inferenziale e predittivo, discutendone le implicazioni di policy, i limiti metodologici e i possibili sviluppi futuri.
+    \item \textbf{Capitolo 1 (Potenziali features, costruzione del dataset e analisi esplorativa):} traduce le direttrici teoriche della letteratura nell'elenco delle potenziali covariate, documenta lo scaricamento programmatico dagli archivi Open Data Eurostat, il filtraggio di qualità e l'imputazione in due stadi fino al panel bilanciato, esplora le relazioni multimetriche e la struttura latente tramite Analisi delle Componenti Principali (PCA *between* e *within*) e neutralizza le collinearità mediante screening VIF.
+    \item \textbf{Capitolo 2 (Analisi econometrica panel):} stima le relazioni strutturali within mediante modelli Two-Way Fixed Effects (TWFE) con standard error robusti clusterizzati per Paese, confrontando specificazioni statiche, dinamiche con ritardi temporali ($t-1$ e $t-2$) e stime disaggregate per ordine di nascita (primo figlio \texttt{tfr\_1} e secondo figlio \texttt{tfr\_2}).
+    \item \textbf{Capitolo 3 (Modellazione predittiva e Machine Learning out-of-sample):} valuta la capacità di generalizzazione fuori campione ($80\%$ training, $20\%$ test, in assenza di data leakage), confrontando quattro architetture (OLS, Ridge Regression, Random Forest e reti neurali Multi-Layer Perceptron) su quattro criteri di selezione delle variabili (set completo, PLS-VIP $> 1$, Lasso 1-SE e selezione econometrica TWFE).
+    \item \textbf{Conclusioni:} sintetizza i risultati emersi lungo il doppio binario inferenziale e predittivo, discutendone le implicazioni di policy, i limiti metodologici e i possibili sviluppi futuri.
 \end{itemize}
 
 % ==============================================================================
@@ -88,7 +90,7 @@ L'elaborato si articola nei seguenti capitoli:
 Sulla base della letteratura esaminata, la fase preliminare della ricerca ha definito un insieme ampio di potenziali predittori (features) da ricercare sulle fonti statistiche pubbliche istituzionali (Eurostat, ISTAT, OECD), articolato in tre domini:
 
 \begin{itemize}[label={--}, leftmargin=*]
-    \item Fattori Socio-Economici, di Reddito e Mercato del Lavoro:
+    \item \textbf{Fattori Socio-Economici, di Reddito e Mercato del Lavoro:}
     \begin{itemize}
         \item Tasso di Fecondità Totale (\texttt{tfr\_tot}) e tassi specifici per età (ASFR) e ordine di parità (\texttt{tfr\_1}, \texttt{tfr\_2}).
         \item Livelli di reddito medio e mediano da lavoro (individuale, familiare pro capite ed equivalente).
@@ -98,7 +100,7 @@ Sulla base della letteratura esaminata, la fase preliminare della ricerca ha def
         \item Specializzazione economica (quota lavoratori in settori high-tech e servizi avanzati).
         \item Indici dei prezzi al consumo (CPI) e differenziali di costo della vita.
     \end{itemize}
-    \item Fattori Territoriali, Immobiliari e Patrimoniali:
+    \item \textbf{Fattori Territoriali, Immobiliari e Patrimoniali:}
     \begin{itemize}
         \item Classificazione di marginalità territoriale (es. classificazione SNAI: centri, cinture, aree periferiche e ultraperiferiche).
         \item Densità demografica, indici di vecchiaia e quota di popolazione in età fertile.
@@ -108,7 +110,7 @@ Sulla base della letteratura esaminata, la fase preliminare della ricerca ha def
         \item Indicatori di sovraffollamento abitativo.
         \item Misure di ricchezza netta, patrimonio accumulato e indebitamento (mutui).
     \end{itemize}
-    \item Capitale Umano, Welfare, Sanità e Aspettative:
+    \item \textbf{Capitale Umano, Welfare, Sanità e Aspettative:}
     \begin{itemize}
         \item Livelli di istruzione formale (classificazione ISCED) individuale e familiare.
         \item Quota di popolazione con istruzione terziaria o percorsi post-laurea.
@@ -130,21 +132,22 @@ Per evitare l'acquisizione manuale di decine di tabelle in formato CSV o Excel -
 Il dataset finale si configura come un panel bilanciato da $NT = 406$ osservazioni, ottenuto incrociando $N = 29$ Paesi europei su $T = 14$ anni:
 
 \begin{itemize}[label={--}, leftmargin=*]
-    \item Scelta dei Paesi ($N = 29$): il campione comprende tutti i 27 Stati membri dell'Unione Europea (AT, BE, BG, CY, CZ, DE, DK, EE, EL, ES, FI, FR, HR, HU, IE, IT, LT, LU, LV, MT, NL, PL, PT, RO, SE, SI, SK) affiancati da Norvegia (NO) e Svizzera (CH). Questi due Paesi EFTA partecipano regolarmente alle rilevazioni armonizzate Eurostat e consentono di includere nell'analisi due economie ad alto reddito caratterizzate da assetti istituzionali e di welfare distinti. Il Regno Unito è stato invece escluso poiché, a seguito della Brexit, ha interrotto la trasmissione sistematica delle serie armonizzate a Eurostat dal 2020 in poi.
-    \item Scelta degli anni ($2010\text{--}2023$, $T = 14$): la finestra temporale prende avvio nel 2010, immediatamente dopo lo shock iniziale della crisi finanziaria del 2008--2009, e giunge fino al 2023, abbracciando la crisi dei debiti sovrani, la fase di stabilizzazione economica del quinquennio 2015--2019, lo shock pandemico da COVID-19 (2020--2021) e la successiva fiammata inflazionistica del 2022--2023. L'anno 2024 è stato escluso in quanto, al momento dell'estrazione, numerose serie nazionali risultavano ancora provvisorie o incomplete, in particolare nelle rilevazioni sociali e sui conti delle amministrazioni pubbliche.
+    \item \textbf{Scelta dei Paesi ($N = 29$):} il campione comprende tutti i 27 Stati membri dell'Unione Europea (AT, BE, BG, CY, CZ, DE, DK, EE, EL, ES, FI, FR, HR, HU, IE, IT, LT, LU, LV, MT, NL, PL, PT, RO, SE, SI, SK) affiancati da Norvegia (NO) e Svizzera (CH). Questi due Paesi EFTA partecipano regolarmente alle rilevazioni armonizzate Eurostat e consentono di includere nell'analisi due economie ad alto reddito caratterizzate da assetti istituzionali e di welfare distinti. Il Regno Unito è stato invece escluso poiché, a seguito della Brexit, ha interrotto la trasmissione sistematica delle serie armonizzate a Eurostat dal 2020 in poi.
+    \item \textbf{Scelta degli anni ($2010\text{--}2023$, $T = 14$):} la finestra temporale prende avvio nel 2010, immediatamente dopo lo shock iniziale della crisi finanziaria del 2008--2009, e giunge fino al 2023, abbracciando la crisi dei debiti sovrani, la fase di stabilizzazione economica del quinquennio 2015--2019, lo shock pandemico da COVID-19 (2020--2021) e la successiva fiammata inflazionistica del 2022--2023. L'anno 2024 è stato escluso in quanto, al momento dell'estrazione, numerose serie nazionali risultavano ancora provvisorie o incomplete, in particolare nelle rilevazioni sociali e sui conti delle amministrazioni pubbliche.
 \end{itemize}
 
 \section{Operazionalizzazione delle variabili e razionale economico}
 Partendo dalla griglia concettuale delineata nella Sezione 1.1, sono state selezionate 27 variabili operative (25 scaricate direttamente dai flussi SDMX di Eurostat e 2 costruite algebricamente), articolate in cinque aree tematiche.
 
-\subsection{Demografia, ordine di nascita e struttura familiare}
+\subsection*{Demografia, ordine di nascita e struttura familiare}
 \begin{itemize}[label={--}, leftmargin=*]
     \item \texttt{tfr\_tot} -- Tasso di Fecondità Totale (TFT): numero medio di figli per donna in età feconda (15--49 anni) calcolato in base ai tassi specifici di fecondità dell'anno (Eurostat: \texttt{demo\_find}, filtro \texttt{TOTFERRT}). Costituisce la variabile dipendente principale dell'analisi.
     \item \texttt{quota\_primo\_figlio} e \texttt{quota\_secondo\_figlio} -- Quota dei nati per ordine di nascita: incidenza percentuale dei nati vivi di primo ordine (\texttt{LBIRTHR1PC}) e di secondo ordine (\texttt{LBIRTHR2PC}) sul totale dei nati vivi nell'anno (Eurostat: \texttt{demo\_find}). Consentono di distinguere tra la decisione di accedere alla genitorialità e quella di allargare ulteriormente il nucleo familiare.
     \item \texttt{tfr\_1} e \texttt{tfr\_2} -- Tassi di fecondità specifici per ordine di nascita (variabili derivate): ottenuti moltiplicando il TFR complessivo per le rispettive quote di nascita:
-    \[
-        \text{TFR}_1 = \text{TFR}_{\text{tot}} \times \frac{\text{Quota Primo Figlio}}{100}, \qquad \text{TFR}_2 = \text{TFR}_{\text{tot}} \times \frac{\text{Quota Secondo Figlio}}{100}.
-    \]
+    \begin{align*}
+        \text{TFR}_1 &= \text{TFR}_{\text{tot}} \times \frac{\text{Quota Primo Figlio}}{100}, \\
+        \text{TFR}_2 &= \text{TFR}_{\text{tot}} \times \frac{\text{Quota Secondo Figlio}}{100}.
+    \end{align*}
     Queste due grandezze permettono di verificare se i vincoli economici, lavorativi e abitativi incidano in modo asimmetrico sul passaggio al primo figlio rispetto al secondo.
     \item \texttt{eta\_primo\_figlio} -- Età media della madre al primo parto: età media in anni delle donne alla nascita del primo figlio (Eurostat: \texttt{demo\_find}, filtro \texttt{AGEMOTH1}). Controlla per il rinvio delle nascite (\textit{postponement} o effetto tempo), che comprime i tassi congiunturali e riduce l'orizzonte riproduttivo utile per eventuali figli successivi.
     \item \texttt{tasso\_divorzi} -- Tasso grezzo di divorzialità: numero di divorzi ogni 1.000 abitanti (Eurostat: \texttt{demo\_ndivind}, filtro \texttt{GDIVRT}). Misura l'instabilità delle unioni, che frena i progetti familiari e in particolare la transizione verso il secondo figlio.
@@ -153,7 +156,7 @@ Partendo dalla griglia concettuale delineata nella Sezione 1.1, sono state selez
     \item \texttt{densita\_popolazione} -- Densità abitativa: numero medio di abitanti per $\text{km}^2$ (Eurostat: \texttt{demo\_r\_d3dens}, filtro \texttt{PER\_KM2}). Misura il grado di urbanizzazione e congestione territoriale, spesso associato a costi abitativi più elevati e dimensioni familiari più contenute.
 \end{itemize}
 
-\subsection{Reddito, disuguaglianza e condizioni abitative}
+\subsection*{Reddito, disuguaglianza e condizioni abitative}
 \begin{itemize}[label={--}, leftmargin=*]
     \item \texttt{gini} -- Indice di Gini: misura sintetica della disuguaglianza dei redditi disponibili su scala 0--100 (Eurostat: \texttt{ilc\_di12}, filtro \texttt{age=TOTAL}). Verifica se una maggiore concentrazione distributiva penalizzi le scelte riproduttive delle fasce medie e basse.
     \item \texttt{reddito\_mediano\_pps} -- Reddito disponibile equivalente mediano in PPS: mediana del reddito disponibile familiare corretto per la scala di equivalenza ed espresso in Standard di Potere d'Acquisto (Eurostat: \texttt{ilc\_di03}, filtri \texttt{MED\_E, PPS}). La mediana evita distorsioni dovute alle code superiori della distribuzione, mentre l'unità PPS neutralizza i differenziali nel livello dei prezzi tra Paesi.
@@ -162,13 +165,13 @@ Partendo dalla griglia concettuale delineata nella Sezione 1.1, sono state selez
     \item \texttt{sovraffollamento\_abitativo} -- Tasso di sovraffollamento abitativo: percentuale della popolazione che vive in alloggi privi di un numero minimo di stanze adeguato alla composizione del nucleo familiare (Eurostat: \texttt{ilc\_lvho05a}, filtri \texttt{TOTAL, PC}). Rappresenta un vincolo fisico concreto che incide soprattutto sulla rinuncia al secondo figlio.
 \end{itemize}
 
-\subsection{Dinamica dei prezzi}
+\subsection*{Dinamica dei prezzi}
 \begin{itemize}[label={--}, leftmargin=*]
     \item \texttt{inflazione\_hicp} -- Inflazione annua generale (HICP): variazione percentuale media annua dell'Indice Armonizzato dei Prezzi al Consumo (Eurostat: \texttt{prc\_hicp\_aind}, filtri \texttt{CP00, RCH\_A\_AVG}). Coglie l'erosione del potere d'acquisto e l'incertezza macroeconomica, particolarmente acute nel triennio 2021--2023.
     \item \texttt{inflazione\_affitti} -- Inflazione annua degli affitti: variazione percentuale media annua dei canoni di locazione effettivi per l'abitazione principale (Eurostat: \texttt{prc\_hicp\_aind}, filtri \texttt{CP041, RCH\_A\_AVG}). Isola il rincaro specifico della componente abitativa rispetto all'inflazione generale.
 \end{itemize}
 
-\subsection{Mercato del lavoro e precarietà}
+\subsection*{Mercato del lavoro e precarietà}
 \begin{itemize}[label={--}, leftmargin=*]
     \item \texttt{disocc\_femm} -- Tasso di disoccupazione femminile (25--74 anni): percentuale di donne disoccupate sulla forza lavoro femminile adulta (Eurostat: \texttt{une\_rt\_a}, filtri \texttt{F, Y25-74, PC\_ACT}). Misura l'incertezza reddituale e lavorativa diretta della componente femminile.
     \item \texttt{disocc\_giovanile} -- Tasso di disoccupazione giovanile (15--29 anni): percentuale di disoccupati nella fascia 15--29 anni sulla forza lavoro giovanile (Eurostat: \texttt{une\_rt\_a}, filtri \texttt{T, Y15-29, PC\_ACT}). Coglie le difficoltà di ingresso nel mercato del lavoro che ritardano l'autonomia abitativa e la formazione della famiglia.
@@ -178,7 +181,7 @@ Partendo dalla griglia concettuale delineata nella Sezione 1.1, sono state selez
     \item \texttt{occupati\_hightech\_pct} -- Occupati nei settori ad alta tecnologia: quota percentuale di occupati nella manifattura e nei servizi ad alta intensità tecnologica (Eurostat: \texttt{htec\_emp\_nat2}, filtri \texttt{HTC, PC\_EMP}). Funge da indicatore della modernizzazione e terziarizzazione avanzata del sistema produttivo.
 \end{itemize}
 
-\subsection{Capitale umano e politiche familiari}
+\subsection*{Capitale umano e politiche familiari}
 \begin{itemize}[label={--}, leftmargin=*]
     \item \texttt{istruzione\_terz\_f} -- Istruzione terziaria femminile (25--34 anni): percentuale di donne tra 25 e 34 anni in possesso di laurea o titolo equivalente (livelli ISCED 5--8) (Eurostat: \texttt{edat\_lfse\_03}, filtri \texttt{F, Y25-34, ED5-8}). La fascia 25--34 anni evita distorsioni legate alle giovani ancora inserite nei percorsi universitari e coincide con l'età centrale della prima maternità.
     \item \texttt{asili\_nido\_0\_2} -- Copertura degli asili nido (0--2 anni): percentuale di bambini sotto i 3 anni inseriti in servizi educativi formali, calcolata sommando la frequenza a tempo parziale (1--29 ore settimanali) e quella a tempo pieno ($\ge 30$ ore) (Eurostat: \texttt{ilc\_caindformal}, filtri \texttt{Y\_LT3, H1-29+H\_GE30}). Rappresenta l'indicatore principale dell'offerta di servizi per la conciliazione famiglia-lavoro.
@@ -233,6 +236,8 @@ Variabile & Dominio & Tabella Eurostat & Filtro SDMX \\
 \texttt{spesa\_famiglia\_pps\_hab} & Welfare & \texttt{spr\_exp\_ffa} & \texttt{SPB, PPS\_HAB} \\
 \end{longtable}
 
+\FloatBarrier
+
 \section{Filtro di qualità, variabili escluse e imputazione in due stadi}
 Prima di procedere al trattamento dei valori mancanti, tutte le variabili candidate estratte dai flussi Eurostat sono state sottoposte a due criteri preventivi di qualità:
 \begin{enumerate}
@@ -265,8 +270,8 @@ Variabile & NA Grezzi & \% NA & Paesi Vuoti \\
 
 Per ottenere una matrice completa priva di valori mancanti ($0\text{ NA}$) senza introdurre distorsioni nelle serie storiche nazionali, le limitate lacune residue nelle 27 variabili mantenute sono state trattate mediante una procedura sequenziale in due stadi:
 \begin{enumerate}
-    \item Stadio 1 -- Interpolazione lineare interna (\texttt{zoo::na.approx}): all'interno di ciascun Paese, i singoli buchi interni isolati di lunghezza non superiore a due anni (\texttt{maxgap = 2}) vengono colmati tramite interpolazione lineare tra l'anno precedente e quello successivo. Il vincolo \texttt{rule = 1} impedisce qualsiasi estrapolazione agli estremi della finestra temporale ($2010$ e $2023$), evitando di prolungare artificialmente le pendenze locali in assenza del dato iniziale o finale.
-    \item Stadio 2 -- Imputazione multivariata con Random Forest (\texttt{missForest}): le poche celle rimaste vuote ai margini delle serie storiche vengono stimate tramite l'algoritmo non parametrico \texttt{missForest} (con seme fissato per garantire la piena riproducibilità), che ricostruisce i valori mancanti sfruttando congiuntamente la struttura di covarianza tra tutte le variabili del panel, unitamente all'identificativo nazionale (\texttt{geo}) e all'anno (\texttt{year}), senza imporre relazioni funzionali lineari rigide.
+    \item \textbf{Stadio 1 -- Interpolazione lineare interna (\texttt{zoo::na.approx}):} all'interno di ciascun Paese, i singoli buchi interni isolati di lunghezza non superiore a due anni (\texttt{maxgap = 2}) vengono colmati tramite interpolazione lineare tra l'anno precedente e quello successivo. Il vincolo \texttt{rule = 1} impedisce qualsiasi estrapolazione agli estremi della finestra temporale ($2010$ e $2023$), evitando di prolungare artificialmente le pendenze locali in assenza del dato iniziale o finale.
+    \item \textbf{Stadio 2 -- Imputazione multivariata con Random Forest (\texttt{missForest}):} le poche celle rimaste vuote ai margini delle serie storiche vengono stimate tramite l'algoritmo non parametrico \texttt{missForest} (con seme fissato per garantire la piena riproducibilità), che ricostruisce i valori mancanti sfruttando congiuntamente la struttura di covarianza tra tutte le variabili del panel, unitamente all'identificativo nazionale (\texttt{geo}) e all'anno (\texttt{year}), senza imporre relazioni funzionali lineari rigide.
 \end{enumerate}
 
 L'errore Out-of-Bag normalizzato ($\text{NRMSE}$) della procedura \texttt{missForest} si attesta su $3 \times 10^{-4}$, confermando l'elevata accuratezza della ricostruzione. La Tabella \ref{tab:tracciamento_na} documenta la riduzione progressiva dei valori mancanti lungo i tre passaggi della pulizia sull'intero dataset di $406$ righe e $29$ colonne (\texttt{geo}, \texttt{year} e le $27$ variabili).
@@ -318,6 +323,8 @@ Variabile & NA Grezzi & NA Post-Interp. & NA Finali & Copertura Finale (\%) \\
 \texttt{tfr\_2} & 6 & 5 & 0 & 100 \\
 \end{longtable}
 
+\FloatBarrier
+
 \section{Statistiche descrittive del dataset finale}
 La Tabella \ref{tab:descrittive} riporta le principali statistiche descrittive (media, deviazione standard, mediana, minimo e massimo) delle 27 variabili calcolate sul panel bilanciato definitivo ($N = 29$ Paesi, periodo $2010\text{--}2023$, $NT = 406$ osservazioni).
 
@@ -366,8 +373,143 @@ Variabile & Media & SD & Mediana & Min & Max \\
 \texttt{tfr\_2} & 0.55 & 0.08 & 0.54 & 0.34 & 0.73 \\
 \end{longtable}
 
-% \section{Variabilità between vs within e screening di multicollinearità (VIF)}
-% \section{Analisi delle Componenti Principali (PCA within)}
+L'esame congiunto dei valori medi, delle mediane e degli intervalli di variazione in Tabella \ref{tab:descrittive} restituisce un quadro articolato delle eterogeneità strutturali presenti nel campione europeo:
+
+\begin{itemize}[label={--}, leftmargin=*]
+    \item \textbf{Dinamiche demografiche e ordine di nascita:} il Tasso di Fecondità Totale (\texttt{tfr\_tot}) presenta una media di $1{,}53$ e una mediana di $1{,}52$ ($\text{SD} = 0{,}19$), collocandosi stabilmente al di sotto della soglia di rimpiazzo generazionale ($2{,}1$ figli per donna) lungo l'intero arco temporale: persino il valore massimo osservato ($2{,}05$) resta inferiore al livello di equilibrio demografico, mentre il minimo scende fino a $1{,}06$. La scomposizione per parità evidenzia che quasi la metà della fecondità complessiva è assorbita dalle prime nascite ($\text{media } \texttt{tfr\_1} = 0{,}71$, pari al $46{,}64\%$ dei nati vivi), seguite dai secondogeniti ($\text{media } \texttt{tfr\_2} = 0{,}55$, pari al $35{,}76\%$). La dispersione attorno alla media risulta tuttavia quasi doppia per la quota dei primogeniti ($\text{SD} = 3{,}97$) rispetto ai secondogeniti ($\text{SD} = 2{,}06$), segnalando che le divergenze tra Paesi riguardano in primo luogo l'accesso stesso alla genitorialità. Sul piano strutturale, l'età media al primo parto (\texttt{eta\_primo\_figlio}) si attesta a $28{,}85$ anni (con un'escursione di oltre sei anni tra $25{,}50$ e $31{,}80$), mentre \texttt{densita\_popolazione} ($\text{media} = 172{,}85$ contro una mediana di $104{,}50$, fino a $1.766{,}00\text{ ab./km}^2$) e \texttt{saldo\_migratorio\_tasso} (da $-25{,}20$ a $+42{,}10$ per $1.000$ abitanti) mostrano una marcata asimmetria destra riconducibile alle peculiarità dei piccoli Stati insulari o ad elevata attrattività finanziaria (quali Malta e Lussemburgo).
+
+    \item \textbf{Reddito, prezzi e disagio abitativo:} il reddito equivalente mediano (\texttt{reddito\_mediano\_pps}) varia quasi di un fattore dieci tra il minimo di $4.119$ e il massimo di $39.914$ PPS ($\text{media} = 18.218{,}44$, $\text{SD} = 7.150{,}27$), riflettendo il divario tra le economie dell'Europa centro-orientale e quelle nord-occidentali. Anche gli indicatori abitativi mostrano distribuzioni fortemente asimmetriche: il tasso di sovraffollamento (\texttt{sovraffollamento\_abitativo}) presenta una media del $15{,}97\%$ a fronte di una mediana del $9{,}60\%$ (fino al $52{,}80\%$), mentre il sovraccarico dei costi abitativi (\texttt{housing\_overburden}) oscilla tra lo $0{,}20\%$ e il $32{,}30\%$. Sul fronte dei prezzi, sia l'inflazione generale (\texttt{inflazione\_hicp}, media $2{,}51\%$, mediana $1{,}75\%$) sia quella dei canoni di locazione (\texttt{inflazione\_affitti}, media $2{,}44\%$) incorporano lo shock inflazionistico del biennio $2022\text{--}2023$, con punte massime rispettivamente del $19{,}40\%$ e del $22{,}10\%$.
+
+    \item \textbf{Mercato del lavoro e politiche familiari:} le criticità occupazionali gravano in misura sproporzionata sulle coorti giovani, con una disoccupazione giovanile (\texttt{disocc\_giovanile}) media del $14{,}71\%$ (picco al $49{,}10\%$) e un'incidenza del lavoro temporaneo (\texttt{contratti\_termine\_giovani}) pari in media al $26{,}52\%$ (fino al $57{,}50\%$). L'occupazione femminile nella fascia $25\text{--}49$ anni (\texttt{occupazione\_femm\_25\_49}) registra una media elevata ($75{,}73\%$), ma cela un divario di oltre $35$ punti percentuali tra il minimo ($51{,}60\%$) e il massimo ($86{,}80\%$). Ancora più netta appare la polarizzazione nelle politiche di conciliazione: la copertura dei servizi per la prima infanzia (\texttt{asili\_nido\_0\_2}) spazia dallo $0{,}50\%$ al $77{,}30\%$ ($\text{media} = 30{,}38\%$, $\text{SD} = 18{,}28$), mentre la spesa pro capite per famiglia e figli (\texttt{spesa\_famiglia\_pps\_hab}) esibisce una forte asimmetria positiva ($\text{media} = 75{,}70$ PPS contro una mediana di $43{,}97$ PPS, fino a $493{,}99$ PPS), confermando l'esistenza di modelli di welfare profondamente eterogenei nello spazio europeo.
+\end{itemize}
+
+\FloatBarrier
+
+\section{Analisi delle correlazioni multimetriche (between, within e Grey Relational Analysis)}
+Prima di procedere alla stima dei modelli econometrici e predittivi, l'analisi esplorativa esamina la struttura delle relazioni tra il Tasso di Fecondità Totale (\texttt{tfr\_tot}) e i $22$ regressori esplicativi candidati (escludendo \texttt{tfr\_1}, \texttt{tfr\_2}, \texttt{quota\_primo\_figlio} e \texttt{quota\_secondo\_figlio}, che rappresentano scomposizioni algebriche della stessa variabile dipendente). In un contesto longitudinale ($N = 29$, $T = 14$), calcolare un unico indice di correlazione \textit{pooled} sulle $406$ osservazioni mescolerebbe due fenomeni distinti: le differenze strutturali di lungo periodo tra Paesi e le variazioni temporali all'interno di ciascuno Stato.
+
+Per disaccoppiare queste due componenti e cogliere anche eventuali legami non lineari o a soglia, l'associazione tra le $23$ variabili (\texttt{tfr\_tot} e $22$ regressori) viene valutata lungo quattro metriche complementari:
+\begin{enumerate}
+    \item \textbf{Correlazione lineare di Pearson \textit{within} ($\tilde{X}_{it} = X_{it} - \overline{X}_i$):} calcolata sugli scarti dalle medie nazionali, misura la co-variazione lineare nel tempo all'interno dei singoli Paesi ed è direttamente coerente con gli stimatori Fixed Effects.
+    \item \textbf{Correlazione lineare di Pearson \textit{between} ($\overline{X}_i$):} calcolata sulle medie di periodo dei $29$ Paesi (dove la soglia critica al $5\%$ è $|r| \approx 0{,}367$), fotografa le differenze strutturali tra modelli socio-economici nazionali.
+    \item \textbf{Correlazione sui ranghi di Spearman \textit{within}:} valuta la monotonicità sugli scarti intra-Paese, neutralizzando l'influenza di singoli anni anomali (quali lo shock pandemico del 2020 o il picco inflazionistico del 2022--2023).
+    \item \textbf{Grey Relational Grade (GRG) di Deng ($\zeta = 0{,}5$) \textit{within}:} misura la prossimità geometrica tra le traiettorie temporali normalizzate all'interno di ciascun Paese, permettendo di rilevare sincronie non lineari o reazioni brusche a shock macroeconomici su serie storiche brevi ($T = 14$).
+\end{enumerate}
+
+La Tabella \ref{tab:correlazioni_4_metriche} sintetizza i valori delle quattro metriche rispetto a \texttt{tfr\_tot}, ordinati in base all'intensità della correlazione lineare \textit{within}.
+
+\input{10_images/tables/02_Esplorativa/tab_correlazioni_4_metriche.tex}
+
+Dal confronto emergono tre evidenze metodologiche ed empiriche di rilievo:
+\begin{itemize}[label={--}, leftmargin=*]
+    \item \textbf{Il ruolo del rinvio delle nascite e del mercato delle locazioni nel tempo:} lungo la dimensione \textit{within}, i fattori più fortemente associati alla contrazione della fecondità sono l'innalzamento dell'età media al primo parto (\texttt{eta\_primo\_figlio}, $r = -0{,}395$) e l'aumento della quota di famiglie in affitto (\texttt{quota\_affitto}, $r = -0{,}367$).
+    \item \textbf{Il ribaltamento di segno tra dimensione \textit{between} e \textit{within}:} indicatori quali la copertura degli asili nido (\texttt{asili\_nido\_0\_2}), il reddito equivalente mediano (\texttt{reddito\_mediano\_pps}) e l'istruzione terziaria femminile (\texttt{istruzione\_terz\_f}) mostrano una correlazione positiva nel confronto \textit{between} ($+0{,}286$, $+0{,}143$ e $+0{,}202$: i Paesi più ricchi e dotati di welfare più esteso esprimono mediamente una fecondità superiore), ma esibiscono segno negativo nella dimensione \textit{within} ($-0{,}310$, $-0{,}319$ e $-0{,}234$). Tale inversione riflette un trend temporale comune lungo il periodo $2010\text{--}2023$, durante il quale redditi reali, scolarizzazione e servizi per l'infanzia sono cresciuti nella quasi totalità dei Paesi mentre il TFR subiva una flessione generalizzata. Ciò fornisce una giustificazione empirica diretta all'introduzione degli effetti fissi temporali nei modelli panel del Capitolo 2.
+    \item \textbf{Shock non lineari catturati dalla Grey Relational Analysis:} l'inflazione dei canoni di locazione (\texttt{inflazione\_affitti}) presenta una correlazione lineare \textit{within} prossima allo zero ($r = -0{,}047$), ma risulta al primo posto assoluto nella Grey Relational Analysis ($\text{GRG} = 0{,}689$), seguita dalla disoccupazione femminile ($\text{GRG} = 0{,}681$). Tali variabili non incidono sul TFR attraverso una relazione lineare graduale anno per anno, bensì tramite impulsi concentrati in corrispondenza delle fasi recessive e dei picchi inflazionistici ($2011\text{--}2013$ e $2022\text{--}2023$).
+\end{itemize}
+
+Per esaminare anche le interdipendenze tra le covariate stesse, le Figure \ref{fig:mat_pearson_w}--\ref{fig:mat_grg_w} riportano le quattro matrici triangolari complete ($23 \times 23$), ordinate mantenendo \texttt{tfr\_tot} in prima posizione e raggruppando i $22$ regressori mediante clustering gerarchico (\texttt{hclust}) sulla struttura \textit{within}.
+
+\begin{figure}[htbp]
+    \centering
+    \makebox[\textwidth][c]{\includegraphics[width=1.22\textwidth]{10_images/graphics/02_Esplorativa/matrice_pearson_within.png}}
+    \caption{Matrice di correlazione lineare di Pearson \textit{within} ($23 \times 23$)}
+    \label{fig:mat_pearson_w}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \makebox[\textwidth][c]{\includegraphics[width=1.22\textwidth]{10_images/graphics/02_Esplorativa/matrice_pearson_between.png}}
+    \caption{Matrice di correlazione lineare di Pearson \textit{between} ($23 \times 23$, medie nazionali $N = 29$)}
+    \label{fig:mat_pearson_b}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \makebox[\textwidth][c]{\includegraphics[width=1.22\textwidth]{10_images/graphics/02_Esplorativa/matrice_spearman_within.png}}
+    \caption{Matrice di correlazione sui ranghi di Spearman \textit{within} ($23 \times 23$)}
+    \label{fig:mat_spearman_w}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \makebox[\textwidth][c]{\includegraphics[width=1.22\textwidth]{10_images/graphics/02_Esplorativa/matrice_grg_within.png}}
+    \caption{Matrice Grey Relational Grade \textit{within} (Deng, $\zeta = 0{,}5$, $23 \times 23$)}
+    \label{fig:mat_grg_w}
+\end{figure}
+
+L'ispezione congiunta delle quattro matrici conferma due aspetti strutturali:
+\begin{itemize}[label={--}, leftmargin=*]
+    \item Nella matrice Pearson \textit{within} (Figura \ref{fig:mat_pearson_w}) emerge un blocco di co-movimento positivo tra le variabili di modernizzazione socio-demografica (\texttt{eta\_primo\_figlio}, \texttt{indice\_dipendenza\_anziani}, \texttt{reddito\_mediano\_pps}, \texttt{occupazione\_femm\_25\_49}, \texttt{istruzione\_terz\_f}, \texttt{occupati\_hightech\_pct}), con correlazioni reciproche comprese tra $0{,}60$ e $0{,}83$, oltre alla quasi-collinearità tra \texttt{disocc\_femm} e \texttt{disocc\_giovanile} ($r = 0{,}95$).
+    \item Nella matrice Spearman \textit{within} (Figura \ref{fig:mat_spearman_w}), depurata dagli outlier temporali, si rafforzano sensibilmente i vincoli fisici e di congestione urbana: la correlazione negativa con \texttt{tfr\_tot} sale da $-0{,}259$ a $-0{,}384$ per \texttt{sovraffollamento\_abitativo} e da $-0{,}269$ a $-0{,}351$ per \texttt{densita\_popolazione}, mentre si attenua l'effetto dell'inflazione generale (\texttt{inflazione\_hicp}, da $-0{,}245$ a $-0{,}152$).
+\end{itemize}
+
+\FloatBarrier
+
+\section{Analisi delle Componenti Principali (PCA between e within)}
+Per sintetizzare la dimensionalità latente dello spazio dei $22$ regressori standardizzati ($\mu = 0$, $\sigma = 1$, ciascuno portatore in media di $1/22 = 4{,}55\%$ della varianza totale), l'Analisi delle Componenti Principali è stata condotta separatamente sulle medie nazionali (\textit{PCA Between}, $N = 29$) e sugli scarti centrati intra-Paese (\textit{PCA Within}, $NT = 406$).
+
+Le Tabelle \ref{tab:pca_between_eig} e \ref{tab:pca_within_eig} riportano gli autovalori ($\lambda$) e le quote di varianza spiegata individuale e cumulata per le prime otto componenti principali sui due piani, mentre le Figure \ref{fig:pca_scree} e \ref{fig:pca_var_cum} visualizzano lo Scree Plot con la soglia di Kaiser ($\lambda = 1$) e l'andamento della varianza cumulata.
+
+\input{10_images/tables/02_Esplorativa/tab_pca_between_eig.tex}
+
+\input{10_images/tables/02_Esplorativa/tab_pca_within_eig.tex}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{10_images/graphics/02_Esplorativa/pca_scree_kaiser.png}
+    \caption{Scree Plot e criterio di Kaiser ($\lambda > 1$) per la PCA \textit{between} e \textit{within}}
+    \label{fig:pca_scree}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{10_images/graphics/02_Esplorativa/pca_varianza_cumulata.png}
+    \caption{Varianza spiegata individuale e cumulata (\%) delle prime dieci componenti principali}
+    \label{fig:pca_var_cum}
+\end{figure}
+
+Secondo la regola di Kaiser ($\lambda > 1$), sono necessarie $7$ componenti per sintetizzare la variabilità strutturale \textit{between} ($82{,}22\%$ di varianza cumulata) e $6$ componenti per la dinamica temporale \textit{within} ($68{,}98\%$ di varianza cumulata). Le prime quattro componenti superano o raggiungono sostanzialmente la soglia del $60\%$ in entrambi i piani ($65{,}93\%$ nella PCA \textit{between} e $59{,}61\%$ nella PCA \textit{within}), ma con una netta differenza strutturale: mentre nel confronto tra Paesi la varianza è ripartita in modo relativamente bilanciato tra $\text{PC1}$ ($27{,}16\%$) e $\text{PC2}$ ($19{,}31\%$), nella PCA \textit{within} la prima componente assorbe da sola il $36{,}82\%$ della variabilità totale ($\lambda_1 = 8{,}100$ contro $\lambda_2 = 2{,}225$), confermando la presenza di un potente fattore di trend secolare comune a tutte le economie europee.
+
+Le Tabelle \ref{tab:pca_between_loadings} e \ref{tab:pca_within_loadings} espongono i pesi fattoriali (\textit{loadings}) delle principali variabili sulle prime quattro componenti, consentendo di attribuire un preciso significato economico agli assi latenti:
+\begin{itemize}[label={--}, leftmargin=*]
+    \item \textbf{Asse strutturale \textit{between} ($\text{PC1}$ e $\text{PC2}$):} la $\text{PC1}$ \textit{between} oppone le economie ad elevato reddito e welfare sviluppato (\texttt{reddito\_mediano\_pps} $= -0{,}375$, \texttt{quota\_affitto} $= -0{,}296$, \texttt{asili\_nido\_0\_2} $= -0{,}296$) ai Paesi caratterizzati da elevato sovraffollamento abitativo (\texttt{sovraffollamento\_abitativo} $= +0{,}360$) e disuguaglianza dei redditi (\texttt{gini} $= +0{,}230$). La $\text{PC2}$ \textit{between} distingue invece i sistemi con forte disoccupazione giovanile e maternità tardiva (\texttt{disocc\_giovanile} $= +0{,}372$, \texttt{disocc\_femm} $= +0{,}360$, \texttt{eta\_primo\_figlio} $= +0{,}319$) da quelli con elevata partecipazione lavorativa femminile e dinamica inflazionistica più vivace (\texttt{inflazione\_hicp} $= -0{,}337$, \texttt{occupazione\_femm\_25\_49} $= -0{,}293$).
+    \item \textbf{Asse dinamico \textit{within} ($\text{PC1}$, $\text{PC2}$ e $\text{PC4}$):} la $\text{PC1}$ \textit{within} aggrega con pesi quasi uniformi tutte le trasformazioni strutturali del quattordicennio: rinvio della prima nascita (\texttt{eta\_primo\_figlio} $= +0{,}308$), crescita del reddito mediano ($+0{,}308$), invecchiamento demografico (\texttt{indice\_dipendenza\_anziani} $= +0{,}308$), occupazione femminile ($+0{,}293$), terziarizzazione avanzata (\texttt{occupati\_hightech\_pct} $= +0{,}290$) e istruzione terziaria femminile ($+0{,}272$), contrapposte alla riduzione della disoccupazione femminile ($-0{,}285$) e giovanile ($-0{,}280$). Le componenti successive isolano invece le tensioni distributive e abitative (\texttt{PC2}, $10{,}11\%$) e gli shock inflazionistici (\texttt{PC4}, $5{,}32\%$, con \texttt{inflazione\_hicp} $= +0{,}433$).
+\end{itemize}
+
+\input{10_images/tables/02_Esplorativa/tab_pca_between_loadings.tex}
+
+\input{10_images/tables/02_Esplorativa/tab_pca_within_loadings.tex}
+
+La proiezione dei $29$ Paesi sul piano fattoriale $(\text{PC1}, \text{PC2})$ della PCA \textit{between} (Figura \ref{fig:pca_mappa}) restituisce una chiara partizione geografica dei regimi demografici europei:
+\begin{itemize}[label={--}, leftmargin=*]
+    \item \textbf{Quadrante superiore sinistro (Europa nordica e centro-occidentale):} Paesi quali Francia (FR), Svezia (SE), Danimarca (DK), Norvegia (NO), Paesi Bassi (NL), Irlanda (IE) e Svizzera (CH) combinano redditi elevati, ampia copertura dei servizi per la prima infanzia e livelli medi di fecondità più sostenuti.
+    \item \textbf{Quadrante superiore destro (Europa mediterranea):} Grecia (EL), Spagna (ES), Italia (IT) e Portogallo (PT) si collocano in posizione isolata per effetto della combinazione tra elevata disoccupazione giovanile, forte rinvio del primo figlio e minore sostegno pubblico, registrando i livelli medi di TFR più bassi del campione.
+    \item \textbf{Quadrante inferiore destro (Europa centro-orientale e baltica):} Romania (RO), Bulgaria (BG), Lettonia (LV), Lituania (LT), Polonia (PL), Ungheria (HU), Slovacchia (SK) ed Estonia (EE) presentano tassi di occupazione femminile sostenuti ma scontano vincoli strutturali legati al sovraffollamento abitativo e alla disuguaglianza distributiva.
+\end{itemize}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{10_images/graphics/02_Esplorativa/pca_mappa_between.png}
+    \caption{Posizionamento strutturale dei $29$ Paesi sul piano $(\text{PC1}, \text{PC2})$ della PCA \textit{between} ($2010\text{--}2023$)}
+    \label{fig:pca_mappa}
+\end{figure}
+
+\FloatBarrier
+
+\section{Screening di multicollinearità (VIF) e selezione dei regressori}
+Prima di stimare i modelli econometrici del Capitolo 2, è stato condotto uno screening sistematico della multicollinearità tra i $22$ regressori candidati al fine di evitare l'inflazione delle varianze degli stimatori. La Tabella \ref{tab:coppie_correlate} riporta tutte le coppie di covariate con correlazione lineare superiore a $0{,}65$ in valore assoluto sulle dimensioni \textit{within} e \textit{between}, mentre la Tabella \ref{tab:vif_confronto} confronta i Variance Inflation Factors ($\text{VIF}_j = \frac{1}{1 - R_j^2}$) calcolati sia sui dati \textit{pooled} sia sugli scarti \textit{within} prima e dopo la selezione.
+
+\input{10_images/tables/02_Esplorativa/tab_coppie_correlate.tex}
+
+\input{10_images/tables/02_Esplorativa/tab_vif_confronto.tex}
+
+L'analisi diagnostica conduce a due risultati netti:
+\begin{enumerate}
+    \item \textbf{Eliminazione di \texttt{disocc\_giovanile}:} nel set iniziale a $22$ variabili, la disoccupazione femminile (\texttt{disocc\_femm}) e la disoccupazione giovanile (\texttt{disocc\_giovanile}) presentano una correlazione pressoché unitaria su entrambi i piani ($r_{\text{within}} = 0{,}953$ e $r_{\text{between}} = 0{,}941$), determinando valori di $\text{VIF}_{\text{within}}$ pari rispettivamente a $18{,}15$ e $15{,}21$ (oltre $21$ nelle stime \textit{pooled}). Si è scelto di escludere \texttt{disocc\_giovanile} e preservare \texttt{disocc\_femm}, poiché la disoccupazione femminile coglie direttamente il rischio reddituale e occupazionale delle potenziali madri, mentre la precarietà d'ingresso dei giovani nel mercato del lavoro rimane catturata dall'incidenza dei contratti a termine (\texttt{contratti\_termine\_giovani}).
+    \item \textbf{Validazione del set definitivo a $21$ regressori:} a seguito dell'esclusione di \texttt{disocc\_giovanile}, il $\text{VIF}_{\text{within}}$ di \texttt{disocc\_femm} scende da $18{,}15$ a $5{,}08$ (e il $\text{VIF}_{\text{pooled}}$ da $22{,}01$ a $5{,}36$). Tutti i $21$ regressori superstiti si attestano ampiamente al di sotto della soglia critica convenzionale di $10$ nella dimensione \textit{within}, con $16$ variabili su $21$ inferiori alla soglia prudenziale di $5$. La moderata collinearità residua osservata su \texttt{eta\_primo\_figlio} ($\text{VIF}_{\text{within}} = 7{,}08$), \texttt{occupazione\_femm\_25\_49} ($6{,}31$), \texttt{reddito\_mediano\_pps} ($5{,}31$), \texttt{indice\_dipendenza\_anziani} ($5{,}10$) e \texttt{disocc\_femm} ($5{,}08$) è interamente riconducibile al trend temporale comune $2010\text{--}2023$ e viene ulteriormente neutralizzata dall'inserimento degli effetti fissi temporali nelle specificazioni Two-Way Fixed Effects del capitolo successivo.
+\end{enumerate}
+
+\FloatBarrier
 
 % ==============================================================================
 % CAPITOLI 2, 3 E CONCLUSIONI
