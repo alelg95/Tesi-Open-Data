@@ -597,4 +597,83 @@ salva_tabella_tex_03(
 tab_lag_export <- tabella_lag %>%
   rename(
     `TWFE Contemp. (t)`    = TWFE_Contemp_t,
-    `TWFE Ritardato (t-1)` = TWFE_Ritardato_
+    `TWFE Ritardato (t-1)` = TWFE_Ritardato_t1,
+    `TWFE Ritardato (t-2)` = TWFE_Ritardato_t2
+  )
+
+salva_tabella_tex_03(
+  df        = tab_lag_export,
+  nome_file = "tab_confronto_lag.tex",
+  caption   = "Stime TWFE con specificazione contemporanea ($t$) e ritardata ($t-1$ e $t-2$) su \\texttt{tfr\\_tot}",
+  label     = "confronto_lag",
+  fit_width = TRUE
+)
+
+fit_lag <- data.frame(
+  Specificazione = c("TWFE Contemporaneo (t)", "TWFE Ritardato (t-1)", "TWFE Ritardato (t-2)"),
+  `R2 Within`    = round(c(summary(mod_twfe)$r.squared["rsq"],
+                           summary(mod_twfe_lag1)$r.squared["rsq"],
+                           summary(mod_twfe_lag2)$r.squared["rsq"]), 4),
+  `Adj. R2`      = round(c(summary(mod_twfe)$r.squared["adjrsq"],
+                           summary(mod_twfe_lag1)$r.squared["adjrsq"],
+                           summary(mod_twfe_lag2)$r.squared["adjrsq"]), 4),
+  Osservazioni   = c(nobs(mod_twfe), nobs(mod_twfe_lag1), nobs(mod_twfe_lag2)),
+  check.names    = FALSE
+)
+
+salva_tabella_tex_03(
+  df        = fit_lag,
+  nome_file = "tab_fit_lag.tex",
+  caption   = "Statistiche di adattamento del modello TWFE al variare del ritardo temporale",
+  label     = "fit_lag"
+)
+
+tab_ord_export <- tabella_ordini %>%
+  rename(
+    `TFR Totale`         = TFR_Totale,
+    `Primo Figlio`       = TFR_Primo_Figlio,
+    `Secondo Figlio`     = TFR_Secondo_Figlio
+  )
+
+salva_tabella_tex_03(
+  df        = tab_ord_export,
+  nome_file = "tab_confronto_ordini.tex",
+  caption   = "Stime TWFE disaggregate per ordine di nascita: fecondità totale (\\texttt{tfr\\_tot}), primo figlio (\\texttt{tfr\\_1}) e secondo figlio (\\texttt{tfr\\_2})",
+  label     = "confronto_ordini",
+  fit_width = TRUE
+)
+
+fit_ordini <- data.frame(
+  `Variabile Dipendente` = c("tfr_tot (Totale)", "tfr_1 (Primo figlio)", "tfr_2 (Secondo figlio)"),
+  `R2 Within`            = round(c(summary(mod_twfe)$r.squared["rsq"],
+                                   summary(mod_twfe_1)$r.squared["rsq"],
+                                   summary(mod_twfe_2)$r.squared["rsq"]), 4),
+  `Adj. R2`              = round(c(summary(mod_twfe)$r.squared["adjrsq"],
+                                   summary(mod_twfe_1)$r.squared["adjrsq"],
+                                   summary(mod_twfe_2)$r.squared["adjrsq"]), 4),
+  Osservazioni           = c(nobs(mod_twfe), nobs(mod_twfe_1), nobs(mod_twfe_2)),
+  check.names            = FALSE
+)
+
+salva_tabella_tex_03(
+  df        = fit_ordini,
+  nome_file = "tab_fit_ordini.tex",
+  caption   = "Statistiche di adattamento delle stime TWFE per ordine di nascita",
+  label     = "fit_ordini"
+)
+
+# --- 10.2 Grafici PNG (300 dpi, larghezza calibrata 1:1 su A4 verticale) ---
+
+ggsave(file.path(dir_gfx_03, "ef_anni_twfe.png"),             plot = g1_ef_anni,  width = 7.2, height = 4.3, dpi = 300, bg = "white")
+ggsave(file.path(dir_gfx_03, "confronto_ordini_ci.png"),      plot = g2_ordini,   width = 7.2, height = 4.8, dpi = 300, bg = "white")
+ggsave(file.path(dir_gfx_03, "confronto_4_modelli_ci.png"),   plot = g3_4mod,     width = 7.2, height = 5.0, dpi = 300, bg = "white")
+ggsave(file.path(dir_gfx_03, "ef_paesi_twfe.png"),            plot = g4_ef_paesi, width = 6.8, height = 7.3, dpi = 300, bg = "white")
+ggsave(file.path(dir_gfx_03, "confronto_dinamico_21_lag.png"),plot = g5_lag_all,  width = 7.2, height = 10.5,dpi = 300, bg = "white")
+ggsave(file.path(dir_gfx_03, "traiettoria_dinamica_focus.png"),plot = g6_traj,    width = 7.2, height = 6.6, dpi = 300, bg = "white")
+ggsave(file.path(dir_gfx_03, "osservati_vs_predetti_twfe.png"),plot = g7_fit,     width = 6.6, height = 5.2, dpi = 300, bg = "white")
+
+cat("\n==============================================================================\n")
+cat("ESPORTAZIONE COMPLETATA (SCALA A4 VERTICALE 300 DPI):\n")
+cat(" - 8 tabelle .tex salvate in:", normalizePath(dir_tab_03), "\n")
+cat(" - 7 grafici .png salvati in:", normalizePath(dir_gfx_03), "\n")
+cat("==============================================================================\n")
