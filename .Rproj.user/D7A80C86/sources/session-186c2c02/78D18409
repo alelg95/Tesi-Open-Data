@@ -1,0 +1,26 @@
+{
+    "id": "78D18409",
+    "path": "~/GitHub/Tesi-Open-Data/09_scripts_new/02_analisi_esplorativa_tfr.R",
+    "project_path": "09_scripts_new/02_analisi_esplorativa_tfr.R",
+    "type": "r_source",
+    "hash": "430360799",
+    "contents": "",
+    "dirty": false,
+    "created": 1796050535545.0,
+    "source_on_save": false,
+    "relative_order": 1,
+    "properties": {
+        "source_window_id": "",
+        "Source": "Source",
+        "cursorPosition": "493,79",
+        "scrollLine": "478"
+    },
+    "folds": "",
+    "lastKnownWriteTime": 1796053842,
+    "encoding": "UTF-8",
+    "collab_server": "",
+    "source_window": "",
+    "last_content_update": 1796053842289,
+    "read_only": false,
+    "read_only_alternatives": []
+}
