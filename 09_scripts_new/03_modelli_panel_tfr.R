@@ -1,9 +1,18 @@
+# ==============================================================================
+# SCRIPT 3: ANALISI ECONOMETRICA PANEL (STATICA, DINAMICA E PER ORDINE DI NASCITA)
+# Input:  panel_tesi_0NA_definitivo.csv (N = 29 Paesi, 2010-2023, NT = 406)
+# Output: Stampe diagnostiche complete su console R e 7 grafici in RStudio Plots
+#         8 tabelle LaTeX in 10_images/tables/03_Modelli_Panel/
+#         7 grafici PNG in 10_images/graphics/03_Modelli_Panel/
+# ==============================================================================
+
 library(dplyr)
 library(plm)
 library(lmtest)
 library(sandwich)
 library(car)
 library(ggplot2)
+library(knitr)
 
 # 1. Caricamento dataset e dichiarazione struttura Panel (N = 29, T = 14)
 df <- read.csv("panel_tesi_0NA_definitivo.csv") %>%
@@ -432,28 +441,35 @@ print(
     theme_minimal()
 )
 
-library(knitr)
+# ==============================================================================
+# 10. ESPORTAZIONE TABELLE (.tex) E GRAFICI (.png) PER OVERLEAF
+# ==============================================================================
 
-# Creazione cartelle di output per lo Script 3
 dir_tab_03 <- file.path("10_images", "tables", "03_Modelli_Panel")
 dir_gfx_03 <- file.path("10_images", "graphics", "03_Modelli_Panel")
 dir.create(dir_tab_03, recursive = TRUE, showWarnings = FALSE)
 dir.create(dir_gfx_03, recursive = TRUE, showWarnings = FALSE)
 
-salva_tabella_tex_03 <- function(df, nome_file, caption, label, longtable = FALSE) {
-  tab_tex <- knitr::kable(
+salva_tabella_tex_03 <- function(df, nome_file, caption, label, longtable = FALSE, fit_width = FALSE) {
+  rownames(df) <- NULL
+  tab_tex <- as.character(knitr::kable(
     df,
-    format = "latex",
-    booktabs = TRUE,
+    format    = "latex",
+    booktabs  = TRUE,
     longtable = longtable,
-    escape = TRUE,
-    caption = caption,
-    label = label
-  )
-  writeLines(as.character(tab_tex), file.path(dir_tab_03, nome_file))
+    row.names = FALSE,
+    escape    = TRUE,
+    caption   = caption,
+    label     = label
+  ))
+  if (fit_width && !longtable) {
+    tab_tex <- sub("\\\\begin\\{tabular\\}", "\\\\resizebox{\\\\textwidth}{!}{\\\\begin{tabular}", tab_tex)
+    tab_tex <- sub("\\\\end\\{tabular\\}", "\\\\end{tabular}}", tab_tex)
+  }
+  writeLines(tab_tex, file.path(dir_tab_03, nome_file))
 }
 
-# --- ESPORTAZIONE TABELLE (.tex) ---
+# --- 10.1 Tabelle LaTeX ---
 
 # 1. Tabella test formali di specificazione e diagnostica dei residui
 f_ind   <- pFtest(mod_fe, mod_pooled)
@@ -483,7 +499,7 @@ tabella_test_diagnostici <- data.frame(
     as.numeric(cd_twfe$statistic),
     as.numeric(bp_test$statistic)
   ), 3),
-  P_value = format.pval(c(
+  `P-value` = format.pval(c(
     f_ind$p.value,
     f_time$p.value,
     haus$p.value,
@@ -492,100 +508,133 @@ tabella_test_diagnostici <- data.frame(
     cd_twfe$p.value,
     bp_test$p.value
   ), digits = 3, eps = 1e-4),
+  check.names = FALSE,
   stringsAsFactors = FALSE
 )
 
 salva_tabella_tex_03(
-  df = tabella_test_diagnostici,
+  df        = tabella_test_diagnostici,
   nome_file = "tab_test_diagnostici.tex",
-  caption = "Test formali di specificazione panel e diagnostica dei residui",
-  label = "test_diagnostici"
+  caption   = "Test formali di specificazione panel e diagnostica dei residui",
+  label     = "test_diagnostici",
+  fit_width = TRUE
 )
 
 # 2. Tabella VIF Two-Way Within (21 regressori)
 vif_tw_ord <- sort(vif_tw, decreasing = TRUE)
 tabella_vif_tw <- data.frame(
-  Variabile = names(vif_tw_ord),
-  VIF_TwoWay_Within = as.numeric(vif_tw_ord),
-  row.names = NULL,
-  stringsAsFactors = FALSE
+  Variabile            = names(vif_tw_ord),
+  `VIF Two-Way Within` = as.numeric(vif_tw_ord),
+  row.names            = NULL,
+  check.names          = FALSE,
+  stringsAsFactors     = FALSE
 )
 
 salva_tabella_tex_03(
-  df = tabella_vif_tw,
+  df        = tabella_vif_tw,
   nome_file = "tab_vif_twoway.tex",
-  caption = "Variance Inflation Factor (VIF) nella trasformazione Two-Way Within sui 21 regressori validati",
-  label = "vif_twoway"
+  caption   = "Variance Inflation Factor (VIF) nella trasformazione Two-Way Within sui 21 regressori validati",
+  label     = "vif_twoway"
 )
 
 # 3. Tabella comparata dei 4 modelli statici e statistiche di adattamento
-salva_tabella_tex_03(
-  df = tabella_modelli,
-  nome_file = "tab_confronto_4_modelli.tex",
-  caption = "Stime dei quattro modelli econometrici panel statici su tfr_tot (errori standard robusti clusterizzati per Paese tra parentesi)",
-  label = "confronto_4_modelli"
-)
+tab_mod_export <- tabella_modelli %>%
+  rename(
+    `Pooled OLS`     = Pooled_OLS,
+    `One-Way FE`     = FE_OneWay,
+    `Random Effects` = Random_Eff,
+    `Two-Way FE`     = TWFE
+  )
 
 salva_tabella_tex_03(
-  df = fit_stats,
+  df        = tab_mod_export,
+  nome_file = "tab_confronto_4_modelli.tex",
+  caption   = "Stime dei quattro modelli econometrici panel statici su \\texttt{tfr\\_tot} (errori standard robusti clusterizzati per Paese tra parentesi)",
+  label     = "confronto_4_modelli",
+  fit_width = TRUE
+)
+
+fit_stats_export <- fit_stats %>%
+  rename(`R2 Within/Tot` = R2, `Adj. R2` = Adj_R2, `Oss.` = N_Oss)
+
+salva_tabella_tex_03(
+  df        = fit_stats_export,
   nome_file = "tab_fit_4_modelli.tex",
-  caption = "Statistiche di adattamento dei quattro modelli panel statici",
-  label = "fit_4_modelli"
+  caption   = "Statistiche di adattamento dei quattro modelli panel statici",
+  label     = "fit_4_modelli"
 )
 
 # 4. Tabella confronto dinamico (t, t-1, t-2) e statistiche di adattamento
+tab_lag_export <- tabella_lag %>%
+  rename(
+    `TWFE Contemp. (t)`    = TWFE_Contemp_t,
+    `TWFE Ritardato (t-1)` = TWFE_Ritardato_t1,
+    `TWFE Ritardato (t-2)` = TWFE_Ritardato_t2
+  )
+
 salva_tabella_tex_03(
-  df = tabella_lag,
+  df        = tab_lag_export,
   nome_file = "tab_confronto_lag.tex",
-  caption = "Stime TWFE con specificazione contemporanea (t) e ritardata (t-1 e t-2) su tfr_tot",
-  label = "confronto_lag"
+  caption   = "Stime TWFE con specificazione contemporanea ($t$) e ritardata ($t-1$ e $t-2$) su \\texttt{tfr\\_tot}",
+  label     = "confronto_lag",
+  fit_width = TRUE
 )
 
 fit_lag <- data.frame(
   Specificazione = c("TWFE Contemporaneo (t)", "TWFE Ritardato (t-1)", "TWFE Ritardato (t-2)"),
-  R2_Within      = round(c(summary(mod_twfe)$r.squared["rsq"],
+  `R2 Within`    = round(c(summary(mod_twfe)$r.squared["rsq"],
                            summary(mod_twfe_lag1)$r.squared["rsq"],
                            summary(mod_twfe_lag2)$r.squared["rsq"]), 4),
-  Adj_R2         = round(c(summary(mod_twfe)$r.squared["adjrsq"],
+  `Adj. R2`      = round(c(summary(mod_twfe)$r.squared["adjrsq"],
                            summary(mod_twfe_lag1)$r.squared["adjrsq"],
                            summary(mod_twfe_lag2)$r.squared["adjrsq"]), 4),
-  Osservazioni   = c(nobs(mod_twfe), nobs(mod_twfe_lag1), nobs(mod_twfe_lag2))
+  Osservazioni   = c(nobs(mod_twfe), nobs(mod_twfe_lag1), nobs(mod_twfe_lag2)),
+  check.names    = FALSE
 )
 
 salva_tabella_tex_03(
-  df = fit_lag,
+  df        = fit_lag,
   nome_file = "tab_fit_lag.tex",
-  caption = "Statistiche di adattamento del modello TWFE al variare del ritardo temporale",
-  label = "fit_lag"
+  caption   = "Statistiche di adattamento del modello TWFE al variare del ritardo temporale",
+  label     = "fit_lag"
 )
 
 # 5. Tabella scomposizione per ordine di nascita (tfr_tot, tfr_1, tfr_2) e adattamento
+tab_ord_export <- tabella_ordini %>%
+  rename(
+    `TFR Totale`         = TFR_Totale,
+    `TFR Primo Figlio`   = TFR_Primo_Figlio,
+    `TFR Secondo Figlio` = TFR_Secondo_Figlio
+  )
+
 salva_tabella_tex_03(
-  df = tabella_ordini,
+  df        = tab_ord_export,
   nome_file = "tab_confronto_ordini.tex",
-  caption = "Stime TWFE disaggregate per ordine di nascita: fecondità totale, primo figlio e secondo figlio",
-  label = "confronto_ordini"
+  caption   = "Stime TWFE disaggregate per ordine di nascita: fecondità totale (\\texttt{tfr\\_tot}), primo figlio (\\texttt{tfr\\_1}) e secondo figlio (\\texttt{tfr\\_2})",
+  label     = "confronto_ordini",
+  fit_width = TRUE
 )
 
 fit_ordini <- data.frame(
-  Variabile_Dipendente = c("tfr_tot (Totale)", "tfr_1 (Primo figlio)", "tfr_2 (Secondo figlio)"),
-  R2_Within            = round(c(summary(mod_twfe)$r.squared["rsq"],
-                                 summary(mod_twfe_1)$r.squared["rsq"],
-                                 summary(mod_twfe_2)$r.squared["rsq"]), 4),
-  Adj_R2               = round(c(summary(mod_twfe)$r.squared["adjrsq"],
-                                 summary(mod_twfe_1)$r.squared["adjrsq"],
-                                 summary(mod_twfe_2)$r.squared["adjrsq"]), 4),
-  Osservazioni         = c(nobs(mod_twfe), nobs(mod_twfe_1), nobs(mod_twfe_2))
+  `Variabile Dipendente` = c("tfr_tot (Totale)", "tfr_1 (Primo figlio)", "tfr_2 (Secondo figlio)"),
+  `R2 Within`            = round(c(summary(mod_twfe)$r.squared["rsq"],
+                                   summary(mod_twfe_1)$r.squared["rsq"],
+                                   summary(mod_twfe_2)$r.squared["rsq"]), 4),
+  `Adj. R2`              = round(c(summary(mod_twfe)$r.squared["adjrsq"],
+                                   summary(mod_twfe_1)$r.squared["adjrsq"],
+                                   summary(mod_twfe_2)$r.squared["adjrsq"]), 4),
+  Osservazioni           = c(nobs(mod_twfe), nobs(mod_twfe_1), nobs(mod_twfe_2)),
+  check.names            = FALSE
 )
 
 salva_tabella_tex_03(
-  df = fit_ordini,
+  df        = fit_ordini,
   nome_file = "tab_fit_ordini.tex",
-  caption = "Statistiche di adattamento delle stime TWFE per ordine di nascita",
-  label = "fit_ordini"
+  caption   = "Statistiche di adattamento delle stime TWFE per ordine di nascita",
+  label     = "fit_ordini"
 )
 
-# --- ESPORTAZIONE GRAFICI (.png a 300 dpi) ---
+# --- 10.2 Grafici PNG (300 dpi) ---
 
 # Grafico 1: Effetti fissi temporali TWFE
 g1_ef_anni <- ggplot(df_ef_anni, aes(x = Anno, y = Effetto_Tempo)) +
@@ -724,3 +773,9 @@ g7_fit <- ggplot(df_fit, aes(x = Predetto, y = Osservato)) +
   theme_minimal()
 
 ggsave(file.path(dir_gfx_03, "osservati_vs_predetti_twfe.png"), plot = g7_fit, width = 8.5, height = 6, dpi = 300, bg = "white")
+
+cat("\n==============================================================================\n")
+cat("ESPORTAZIONE COMPLETATA:\n")
+cat(" - 8 tabelle .tex salvate in:", normalizePath(dir_tab_03), "\n")
+cat(" - 7 grafici .png salvati in:", normalizePath(dir_gfx_03), "\n")
+cat("==============================================================================\n")

@@ -1,0 +1,26 @@
+{
+    "id": "09F902B1",
+    "path": "~/GitHub/Tesi-Open-Data/09_scripts_new/03_modelli_panel_tfr.R",
+    "project_path": "09_scripts_new/03_modelli_panel_tfr.R",
+    "type": "r_source",
+    "hash": "718517072",
+    "contents": "",
+    "dirty": false,
+    "created": 1796057143702.0,
+    "source_on_save": false,
+    "relative_order": 2,
+    "properties": {
+        "source_window_id": "",
+        "Source": "Source",
+        "cursorPosition": "761,0",
+        "scrollLine": "751"
+    },
+    "folds": "",
+    "lastKnownWriteTime": 1796057197,
+    "encoding": "UTF-8",
+    "collab_server": "",
+    "source_window": "",
+    "last_content_update": 1796057198009,
+    "read_only": false,
+    "read_only_alternatives": []
+}
