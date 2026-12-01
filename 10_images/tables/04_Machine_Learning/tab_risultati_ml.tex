@@ -1,30 +1,32 @@
 \begin{table}
 
-\caption{\label{tab:risultati_ml}Prestazioni predittive in-sample (training, n = 324) e out-of-sample (test, n = 82) sulla griglia 4 x 4}
+\caption{\label{tab:risultati_ml}Prestazioni predittive in-sample ($n_{\text{train}} = 324$) e out-of-sample ($n_{\text{test}} = 82$) sulla griglia $4 \times 4$ (in grassetto il modello migliore per ciascun set)}
 \centering
-\begin{tabular}[t]{lrlrrrrr}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}[t]{lclrrrrr}
 \toprule
-Set\_Variabili & N\_Feature & Modello & RMSE\_Train & R2\_Train & RMSE\_Test & MAE\_Test & R2\_Test\\
+Set di Variabili & $p$ & Algoritmo & RMSE Train & $R^2$ Train & RMSE Test & MAE Test & $R^2$ Test\\
 \midrule
 1. Tutte (21 var.) & 21 & 1. Regressione Lineare (OLS) & 0.1150 & 0.6272 & 0.1333 & 0.1070 & 0.5442\\
 1. Tutte (21 var.) & 21 & 2. Ridge Regression (L2) & 0.1165 & 0.6171 & 0.1363 & 0.1068 & 0.5234\\
-1. Tutte (21 var.) & 21 & 3. Random Forest & 0.0811 & 0.8143 & 0.0825 & 0.0596 & 0.8254\\
+1. Tutte (21 var.) & 21 & \textbf{3. Random Forest} & \textbf{0.0811} & \textbf{0.8143} & \textbf{0.0825} & \textbf{0.0596} & \textbf{0.8254}\\
 1. Tutte (21 var.) & 21 & 4. Deep Learning (MLP) & 0.0825 & 0.8080 & 0.1104 & 0.0854 & 0.6871\\
-2. PLS-VIP > 1 & 9 & 1. Regressione Lineare (OLS) & 0.1422 & 0.4294 & 0.1603 & 0.1281 & 0.3411\\
+2. PLS-VIP $>$ 1 & 9 & 1. Regressione Lineare (OLS) & 0.1422 & 0.4294 & 0.1603 & 0.1281 & 0.3411\\
 \addlinespace
-2. PLS-VIP > 1 & 9 & 2. Ridge Regression (L2) & 0.1424 & 0.4279 & 0.1607 & 0.1282 & 0.3377\\
-2. PLS-VIP > 1 & 9 & 3. Random Forest & 0.0870 & 0.7866 & 0.0944 & 0.0713 & 0.7712\\
-2. PLS-VIP > 1 & 9 & 4. Deep Learning (MLP) & 0.1148 & 0.6284 & 0.1361 & 0.1074 & 0.5252\\
+2. PLS-VIP $>$ 1 & 9 & 2. Ridge Regression (L2) & 0.1424 & 0.4279 & 0.1607 & 0.1282 & 0.3377\\
+2. PLS-VIP $>$ 1 & 9 & \textbf{3. Random Forest} & \textbf{0.0870} & \textbf{0.7866} & \textbf{0.0944} & \textbf{0.0713} & \textbf{0.7712}\\
+2. PLS-VIP $>$ 1 & 9 & 4. Deep Learning (MLP) & 0.1148 & 0.6284 & 0.1361 & 0.1074 & 0.5252\\
 3. Lasso (1-SE) & 16 & 1. Regressione Lineare (OLS) & 0.1152 & 0.6256 & 0.1338 & 0.1070 & 0.5406\\
 3. Lasso (1-SE) & 16 & 2. Ridge Regression (L2) & 0.1166 & 0.6164 & 0.1362 & 0.1072 & 0.5240\\
 \addlinespace
-3. Lasso (1-SE) & 16 & 3. Random Forest & 0.0808 & 0.8160 & 0.0819 & 0.0595 & 0.8279\\
+3. Lasso (1-SE) & 16 & \textbf{3. Random Forest} & \textbf{0.0808} & \textbf{0.8160} & \textbf{0.0819} & \textbf{0.0595} & \textbf{0.8279}\\
 3. Lasso (1-SE) & 16 & 4. Deep Learning (MLP) & 0.0877 & 0.7832 & 0.1119 & 0.0880 & 0.6790\\
 4. Econometria (TWFE) & 4 & 1. Regressione Lineare (OLS) & 0.1664 & 0.2191 & 0.1775 & 0.1431 & 0.1923\\
 4. Econometria (TWFE) & 4 & 2. Ridge Regression (L2) & 0.1664 & 0.2188 & 0.1778 & 0.1433 & 0.1895\\
-4. Econometria (TWFE) & 4 & 3. Random Forest & 0.0983 & 0.7276 & 0.1073 & 0.0824 & 0.7048\\
+4. Econometria (TWFE) & 4 & \textbf{3. Random Forest} & \textbf{0.0983} & \textbf{0.7276} & \textbf{0.1073} & \textbf{0.0824} & \textbf{0.7048}\\
 \addlinespace
 4. Econometria (TWFE) & 4 & 4. Deep Learning (MLP) & 0.1451 & 0.4064 & 0.1522 & 0.1255 & 0.4058\\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}

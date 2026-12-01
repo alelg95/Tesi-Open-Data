@@ -1,15 +1,15 @@
 \begin{table}
 
-\caption{\label{tab:feature_selection}Riepilogo dei sottoinsiemi di variabili selezionati esclusivamente sul training set (n = 324)}
+\caption{\label{tab:feature_selection}Riepilogo dei quattro insiemi di variabili esplicative costruiti sul solo training set ($n = 324$)}
 \centering
-\begin{tabular}[t]{lrl}
+\begin{tabular}[t]{lcp{8.6cm}}
 \toprule
-Criterio & N\_Var & Variabili\_Selezionate\\
+Criterio di Selezione & $p$ & Regressori Inclusi (stimati su $n_{\text{train}} = 324$)\\
 \midrule
-1. Tutte (21 var.) & 21 & Set completo dei 21 regressori validati\\
-2. PLS-VIP > 1 (5 comp. 1-SE) & 9 & spesa\_famiglia\_pil, eta\_primo\_figlio, disocc\_femm, saldo\_migratorio\_tasso, densita\_popolazione, spesa\_famiglia\_pps\_hab, occupazione\_femm\_25\_49, tasso\_divorzi, occupati\_hightech\_pct\\
-3. Lasso (1-SE) & 16 & eta\_primo\_figlio, saldo\_migratorio\_tasso, densita\_popolazione, housing\_overburden, quota\_affitto, sovraffollamento\_abitativo, inflazione\_hicp, disocc\_femm, occupazione\_femm\_25\_49, contratti\_termine\_giovani, occupati\_hightech\_pct, istruzione\_terz\_f, asili\_nido\_0\_2, spesa\_famiglia\_pil, tasso\_divorzi, spesa\_famiglia\_pps\_hab\\
-4. Econometria (TWFE, p < 0.05) & 4 & densita\_popolazione, sovraffollamento\_abitativo, disocc\_femm, istruzione\_terz\_f\\
+1. Tutte (21 var.) & 21 & Set completo dei 21 regressori strutturali validati\\
+2. PLS-VIP $> 1$ ($H^* = 5$) & 9 & \texttt{spesa\_famiglia\_pil}, \texttt{eta\_primo\_figlio}, \texttt{disocc\_femm}, \texttt{saldo\_migratorio\_tasso}, \texttt{densita\_popolazione}, \texttt{spesa\_famiglia\_pps\_hab}, \texttt{occupazione\_femm\_25\_49}, \texttt{tasso\_divorzi}, \texttt{occupati\_hightech\_pct}\\
+3. Lasso (Regola 1-SE) & 16 & \texttt{eta\_primo\_figlio}, \texttt{saldo\_migratorio\_tasso}, \texttt{densita\_popolazione}, \texttt{housing\_overburden}, \texttt{quota\_affitto}, \texttt{sovraffollamento\_abitativo}, \texttt{inflazione\_hicp}, \texttt{disocc\_femm}, \texttt{occupazione\_femm\_25\_49}, \texttt{contratti\_termine\_giovani}, \texttt{occupati\_hightech\_pct}, \texttt{istruzione\_terz\_f}, \texttt{asili\_nido\_0\_2}, \texttt{spesa\_famiglia\_pil}, \texttt{tasso\_divorzi}, \texttt{spesa\_famiglia\_pps\_hab}\\
+4. Econometria (TWFE, $p < 0{,}05$) & 4 & \texttt{densita\_popolazione}, \texttt{sovraffollamento\_abitativo}, \texttt{disocc\_femm}, \texttt{istruzione\_terz\_f}\\
 \bottomrule
 \end{tabular}
 \end{table}

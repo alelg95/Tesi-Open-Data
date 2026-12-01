@@ -12,6 +12,7 @@ library(lmtest)    # Test sui coefficienti
 library(sandwich)  # Errori standard robusti clusterizzati (HC1)
 library(torch)     # Deep Learning (Multi-Layer Perceptron)
 library(ggplot2)   # Grafici comparativi e diagnostica residui
+library(knitr)     # Esportazione tabelle LaTeX
 
 # ------------------------------------------------------------------------------
 # 1. CARICAMENTO DATI E DEFINIZIONE DEI 21 REGRESSORI VALIDI
@@ -341,10 +342,114 @@ print(tabella_finale)
 write.csv(tabella_finale, "tabella_risultati_ml_tfr.csv", row.names = FALSE)
 
 # ------------------------------------------------------------------------------
-# 6. GRAFICI COMPARATIVI E DIAGNOSTICA RESIDUI SU TUTTI E 16 I MODELLI
+# 6. ESPORTAZIONE TABELLE (.tex) E GRAFICI (Plots RStudio + .png 300 DPI)
 # ------------------------------------------------------------------------------
+dir_tab_04 <- file.path("10_images", "tables", "04_Machine_Learning")
+dir_gfx_04 <- file.path("10_images", "graphics", "04_Machine_Learning")
+dir.create(dir_tab_04, recursive = TRUE, showWarnings = FALSE)
+dir.create(dir_gfx_04, recursive = TRUE, showWarnings = FALSE)
 
-# Grafico 1: Confronto RMSE sul Test Set
+formatta_lista_tex <- function(vettore_var) {
+  paste(sprintf("\\texttt{%s}", gsub("_", "\\\\_", vettore_var)), collapse = ", ")
+}
+
+# --- TABELLA 1: Riepilogo dei 4 insiemi di variabili ---
+tab_fs_tex <- data.frame(
+  Criterio = c(
+    "1. Tutte (21 var.)",
+    sprintf("2. PLS-VIP $> 1$ ($H^* = %d$)", ncomp_1se),
+    "3. Lasso (Regola 1-SE)",
+    "4. Econometria (TWFE, $p < 0{,}05$)"
+  ),
+  p = c(
+    length(regressori_21),
+    length(vars_pls_vip),
+    length(vars_lasso),
+    length(vars_twfe)
+  ),
+  Regressori = c(
+    "Set completo dei 21 regressori strutturali validati",
+    formatta_lista_tex(vars_pls_vip),
+    formatta_lista_tex(vars_lasso),
+    formatta_lista_tex(vars_twfe)
+  ),
+  stringsAsFactors = FALSE
+)
+
+tex_fs <- knitr::kable(
+  tab_fs_tex,
+  format    = "latex",
+  booktabs  = TRUE,
+  escape    = FALSE,
+  align     = c("l", "c", "p{8.6cm}"),
+  col.names = c("Criterio di Selezione", "$p$", "Regressori Inclusi (stimati su $n_{\\text{train}} = 324$)"),
+  caption   = "Riepilogo dei quattro insiemi di variabili esplicative costruiti sul solo training set ($n = 324$)",
+  label     = "feature_selection"
+)
+writeLines(as.character(tex_fs), file.path(dir_tab_04, "tab_feature_selection.tex"))
+
+# --- TABELLA 2: Griglia completa 4 x 4 = 16 modelli ---
+tab_ml_tex <- tabella_finale %>%
+  group_by(Set_Variabili) %>%
+  mutate(is_best = RMSE_Test == min(RMSE_Test)) %>%
+  ungroup() %>%
+  mutate(
+    Set_tex = gsub(">", "$>$", Set_Variabili, fixed = TRUE),
+    Mod_tex = ifelse(is_best, sprintf("\\textbf{%s}", Modello), Modello),
+    RMSE_Tr = ifelse(is_best, sprintf("\\textbf{%.4f}", RMSE_Train), sprintf("%.4f", RMSE_Train)),
+    R2_Tr   = ifelse(is_best, sprintf("\\textbf{%.4f}", R2_Train),   sprintf("%.4f", R2_Train)),
+    RMSE_Te = ifelse(is_best, sprintf("\\textbf{%.4f}", RMSE_Test),  sprintf("%.4f", RMSE_Test)),
+    MAE_Te  = ifelse(is_best, sprintf("\\textbf{%.4f}", MAE_Test),   sprintf("%.4f", MAE_Test)),
+    R2_Te   = ifelse(is_best, sprintf("\\textbf{%.4f}", R2_Test),    sprintf("%.4f", R2_Test))
+  ) %>%
+  select(Set_tex, N_Feature, Mod_tex, RMSE_Tr, R2_Tr, RMSE_Te, MAE_Te, R2_Te)
+
+tex_ml_raw <- as.character(knitr::kable(
+  tab_ml_tex,
+  format    = "latex",
+  booktabs  = TRUE,
+  escape    = FALSE,
+  align     = c("l", "c", "l", "r", "r", "r", "r", "r"),
+  col.names = c("Set di Variabili", "$p$", "Algoritmo", "RMSE Train", "$R^2$ Train", "RMSE Test", "MAE Test", "$R^2$ Test"),
+  caption   = "Prestazioni predittive in-sample ($n_{\\text{train}} = 324$) e out-of-sample ($n_{\\text{test}} = 82$) sulla griglia $4 \\times 4$ (in grassetto il modello migliore per ciascun set)",
+  label     = "risultati_ml"
+))
+
+tex_ml_fit <- sub("\\\\begin\\{tabular\\}", "\\\\resizebox{\\\\textwidth}{!}{%\n\\\\begin{tabular}", tex_ml_raw)
+tex_ml_fit <- sub("\\\\end\\{tabular\\}", "\\\\end{tabular}%\n}", tex_ml_fit)
+writeLines(tex_ml_fit, file.path(dir_tab_04, "tab_risultati_ml.tex"))
+
+# --- GRAFICO 1: Ranking degli score PLS-VIP sul training set ---
+df_vip <- data.frame(
+  Variabile   = factor(names(vip_scores), levels = rev(names(vip_scores))),
+  VIP         = as.numeric(vip_scores),
+  Selezionata = ifelse(vip_scores > 1, "VIP > 1 (Selezionata)", "VIP <= 1 (Esclusa)")
+)
+
+g_vip <- ggplot(df_vip, aes(x = VIP, y = Variabile, fill = Selezionata)) +
+  geom_col(width = 0.72) +
+  geom_vline(xintercept = 1, linetype = "dashed", color = "#B2182B", linewidth = 0.85) +
+  scale_fill_manual(values = c(
+    "VIP > 1 (Selezionata)" = "#2166AC",
+    "VIP <= 1 (Esclusa)"    = "#BDBDBD"
+  )) +
+  labs(
+    title    = sprintf("Importanza delle Variabili tramite PLS-VIP sul Training Set (%d Componenti 1-SE)", ncomp_1se),
+    subtitle = "Linea rossa tratteggiata: soglia di selezione VIP = 1",
+    x        = "Punteggio VIP (Variable Importance in Projection)",
+    y        = "",
+    fill     = "Esito selezione"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+
+print(g_vip)
+ggsave(
+  file.path(dir_gfx_04, "pls_vip_scores.png"),
+  plot = g_vip, width = 9.5, height = 6.5, dpi = 300, bg = "white"
+)
+
+# --- GRAFICO 2: Confronto RMSE sul Test Set ---
 grafico_ml <- ggplot(tabella_finale, aes(x = Set_Variabili, y = RMSE_Test, fill = Modello)) +
   geom_col(position = position_dodge(width = 0.78), width = 0.68) +
   geom_text(
@@ -364,17 +469,20 @@ grafico_ml <- ggplot(tabella_finale, aes(x = Set_Variabili, y = RMSE_Test, fill 
   scale_y_continuous(limits = c(0, max(tabella_finale$RMSE_Test) * 1.24)) +
   labs(
     title = "Confronto Errore di Previsione (RMSE) sul Test Set (n = 82)",
-    x = "Set di Variabili in Ingresso",
-    y = "RMSE sul Test Set (più basso = migliore)",
-    fill = "Algoritmo"
+    x     = "Set di Variabili in Ingresso",
+    y     = "RMSE sul Test Set (più basso = migliore)",
+    fill  = "Algoritmo"
   ) +
   theme_minimal() +
   theme(legend.position = "bottom")
 
 print(grafico_ml)
-ggsave("confronto_modelli_ml_tfr.png", plot = grafico_ml, width = 10.5, height = 5.6, dpi = 300, bg = "white")
+ggsave(
+  file.path(dir_gfx_04, "confronto_modelli_ml_tfr.png"),
+  plot = grafico_ml, width = 10.5, height = 5.6, dpi = 300, bg = "white"
+)
 
-# Grafico 2: Residui (Osservato - Predetto) per tutti e 16 i modelli (Griglia 4x4)
+# --- GRAFICO 3: Diagnostica dei residui sui 16 modelli ---
 grafico_residui <- ggplot(df_residui_16, aes(x = Predetto, y = Residuo, color = Modello)) +
   geom_hline(yintercept = 0, linetype = "dashed", color = "grey35", linewidth = 0.7) +
   geom_point(alpha = 0.72, size = 1.9, show.legend = FALSE) +
@@ -387,8 +495,8 @@ grafico_residui <- ggplot(df_residui_16, aes(x = Predetto, y = Residuo, color = 
   )) +
   labs(
     title = "Diagnostica dei Residui Out-of-Sample sui 16 Modelli (Test Set, n = 82)",
-    x = "TFR Predetto sul Test Set",
-    y = "Residuo (Osservato - Predetto)"
+    x     = "TFR Predetto sul Test Set",
+    y     = "Residuo (Osservato - Predetto)"
   ) +
   theme_minimal(base_size = 10.5) +
   theme(
@@ -398,109 +506,79 @@ grafico_residui <- ggplot(df_residui_16, aes(x = Predetto, y = Residuo, color = 
   )
 
 print(grafico_residui)
-ggsave("residui_16_modelli_tfr.png", plot = grafico_residui, width = 11.5, height = 8.5, dpi = 300, bg = "white")
-
-
-library(knitr)
-
-# Creazione cartelle di output per lo Script 4
-dir_tab_04 <- file.path("10_images", "tables", "04_Machine_Learning")
-dir_gfx_04 <- file.path("10_images", "graphics", "04_Machine_Learning")
-dir.create(dir_tab_04, recursive = TRUE, showWarnings = FALSE)
-dir.create(dir_gfx_04, recursive = TRUE, showWarnings = FALSE)
-
-salva_tabella_tex_04 <- function(df, nome_file, caption, label, longtable = FALSE) {
-  tab_tex <- knitr::kable(
-    df,
-    format = "latex",
-    booktabs = TRUE,
-    longtable = longtable,
-    escape = TRUE,
-    caption = caption,
-    label = label
-  )
-  writeLines(as.character(tab_tex), file.path(dir_tab_04, nome_file))
-}
-
-# --- ESPORTAZIONE TABELLE (.tex) ---
-
-# 1. Riepilogo dei 4 insiemi di variabili selezionate sul training set
-tab_fs <- data.frame(
-  Criterio = c(
-    "1. Tutte (21 var.)",
-    sprintf("2. PLS-VIP > 1 (%d comp. 1-SE)", ncomp_1se),
-    "3. Lasso (1-SE)",
-    "4. Econometria (TWFE, p < 0.05)"
-  ),
-  N_Var = c(
-    length(regressori_21),
-    length(vars_pls_vip),
-    length(vars_lasso),
-    length(vars_twfe)
-  ),
-  Variabili_Selezionate = c(
-    "Set completo dei 21 regressori validati",
-    paste(vars_pls_vip, collapse = ", "),
-    paste(vars_lasso, collapse = ", "),
-    paste(vars_twfe, collapse = ", ")
-  ),
-  stringsAsFactors = FALSE
-)
-
-salva_tabella_tex_04(
-  df = tab_fs,
-  nome_file = "tab_feature_selection.tex",
-  caption = "Riepilogo dei sottoinsiemi di variabili selezionati esclusivamente sul training set (n = 324)",
-  label = "feature_selection"
-)
-
-# 2. Griglia completa 4 x 4 = 16 modelli (Training e Test set)
-salva_tabella_tex_04(
-  df = tabella_finale,
-  nome_file = "tab_risultati_ml.tex",
-  caption = "Prestazioni predittive in-sample (training, n = 324) e out-of-sample (test, n = 82) sulla griglia 4 x 4",
-  label = "risultati_ml"
-)
-
-# --- ESPORTAZIONE GRAFICI (.png a 300 dpi) ---
-
-# Grafico 1: Ranking degli score PLS-VIP sul training set
-df_vip <- data.frame(
-  Variabile = factor(names(vip_scores), levels = rev(names(vip_scores))),
-  VIP = as.numeric(vip_scores),
-  Selezionata = ifelse(vip_scores > 1, "VIP > 1 (Selezionata)", "VIP <= 1 (Esclusa)")
-)
-
-g_vip <- ggplot(df_vip, aes(x = VIP, y = Variabile, fill = Selezionata)) +
-  geom_col(width = 0.72) +
-  geom_vline(xintercept = 1, linetype = "dashed", color = "#B2182B", linewidth = 0.85) +
-  scale_fill_manual(values = c(
-    "VIP > 1 (Selezionata)" = "#2166AC",
-    "VIP <= 1 (Esclusa)"    = "#BDBDBD"
-  )) +
-  labs(
-    title = sprintf("Importanza delle Variabili tramite PLS-VIP sul Training Set (%d Componenti 1-SE)", ncomp_1se),
-    subtitle = "Linea rossa tratteggiata: soglia di selezione VIP = 1",
-    x = "Punteggio VIP (Variable Importance in Projection)",
-    y = "",
-    fill = "Esito selezione"
-  ) +
-  theme_minimal() +
-  theme(legend.position = "bottom")
-
-ggsave(
-  file.path(dir_gfx_04, "pls_vip_scores.png"),
-  plot = g_vip, width = 9.5, height = 6.5, dpi = 300, bg = "white"
-)
-
-# Grafico 2: Confronto RMSE sul Test Set (oggetto grafico_ml già creato nello script)
-ggsave(
-  file.path(dir_gfx_04, "confronto_modelli_ml_tfr.png"),
-  plot = grafico_ml, width = 10.5, height = 5.6, dpi = 300, bg = "white"
-)
-
-# Grafico 3: Diagnostica dei residui sui 16 modelli (oggetto grafico_residui già creato nello script)
 ggsave(
   file.path(dir_gfx_04, "residui_16_modelli_tfr.png"),
   plot = grafico_residui, width = 11.5, height = 8.5, dpi = 300, bg = "white"
+)
+
+# --- GRAFICO 4: Osservato vs Predetto sul Test Set (OLS 21 var. vs RF 21 var.) ---
+df_scatter_ml <- df_residui_16 %>%
+  filter(
+    Set_Variabili == "1. Tutte (21 var.)",
+    Modello %in% c("1. Regressione Lineare (OLS)", "3. Random Forest")
+  ) %>%
+  mutate(
+    Pannello = ifelse(
+      Modello == "1. Regressione Lineare (OLS)",
+      "OLS — Tutte le 21 variabili (R2 Test = 0.545)",
+      "Random Forest — Tutte le 21 variabili (R2 Test = 0.838)"
+    )
+  )
+
+g_scatter_ml <- ggplot(df_scatter_ml, aes(x = Predetto, y = Osservato, color = Modello)) +
+  geom_abline(intercept = 0, slope = 1, linetype = "dashed", color = "grey35", linewidth = 0.75) +
+  geom_point(alpha = 0.80, size = 2.4, show.legend = FALSE) +
+  facet_wrap(~ Pannello, nrow = 1) +
+  scale_color_manual(values = c(
+    "1. Regressione Lineare (OLS)" = "#636363",
+    "3. Random Forest"             = "#2166AC"
+  )) +
+  labs(
+    title = "Aderenza delle Previsioni Fuori Campione sul Test Set (n = 82)",
+    x     = "TFR Predetto Fuori Campione",
+    y     = "TFR Osservato (Test Set)"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    strip.text   = element_text(face = "bold", size = 10),
+    panel.border = element_rect(color = "grey85", fill = NA, linewidth = 0.5)
+  )
+
+print(g_scatter_ml)
+ggsave(
+  file.path(dir_gfx_04, "osservati_vs_predetti_ml.png"),
+  plot = g_scatter_ml, width = 10.5, height = 5.0, dpi = 300, bg = "white"
+)
+
+# --- GRAFICO 5: Permutation Variable Importance del Random Forest (21 var.) ---
+df_tr_full <- as.data.frame(X_train_std)
+df_tr_full$tfr_tot <- y_train
+
+fit_rf_imp <- ranger(
+  tfr_tot ~ ., data = df_tr_full, num.trees = 500,
+  mtry = max(1, floor(ncol(X_train_std) / 3)), min.node.size = 5,
+  importance = "permutation", seed = 42
+)
+
+df_imp_rf <- data.frame(
+  Variabile  = names(fit_rf_imp$variable.importance),
+  Importanza = as.numeric(fit_rf_imp$variable.importance)
+) %>%
+  arrange(Importanza) %>%
+  mutate(Variabile = factor(Variabile, levels = Variabile))
+
+g_imp_rf <- ggplot(df_imp_rf, aes(x = Importanza, y = Variabile)) +
+  geom_col(fill = "#2166AC", width = 0.72) +
+  labs(
+    title    = "Importanza Predittiva delle Variabili nel Random Forest (21 Regressori)",
+    subtitle = "Incremento dell'errore quadratico medio OOB alla permutazione casuale (Training Set, n = 324)",
+    x        = "Permutation Importance (Incremento MSE OOB)",
+    y        = ""
+  ) +
+  theme_minimal()
+
+print(g_imp_rf)
+ggsave(
+  file.path(dir_gfx_04, "rf_variable_importance.png"),
+  plot = g_imp_rf, width = 9.5, height = 6.2, dpi = 300, bg = "white"
 )
