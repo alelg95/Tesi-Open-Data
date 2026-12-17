@@ -1,0 +1,13 @@
+name: Denatalita_alg
+title: Denatalita_alg
+username: alelg
+account: alelg
+server: shinyapps.io
+hostUrl: https://api.shinyapps.io/v1
+appId: 18580456
+appGuid:
+bundleId: 12900974
+url: https://alelg.shinyapps.io/Denatalita_alg/
+version: 1
+asMultiple: FALSE
+asStatic: FALSE

@@ -236,9 +236,19 @@ addestra_mlp <- function(X_tr, y_tr, X_te, epochs = 400, lr = 0.003) {
     pred_te_s <- as.numeric(modello(x_test_t)$cpu())
   })
   
+  # [AGGIUNTA SHINY] Estrazione pesi per inferenza in app.R
+  pesi_export <- list(
+    mu_x = mu_x, sd_x = sd_x, mu_y = mu_y, sd_y = sd_y,
+    W1 = as.matrix(modello$fc1$weight$cpu()), b1 = as.numeric(modello$fc1$bias$cpu()),
+    W2 = as.matrix(modello$fc2$weight$cpu()), b2 = as.numeric(modello$fc2$bias$cpu()),
+    W3 = as.matrix(modello$fc3$weight$cpu()), b3 = as.numeric(modello$fc3$bias$cpu()),
+    W4 = as.matrix(modello$out$weight$cpu()), b4 = as.numeric(modello$out$bias$cpu())
+  )
+  
   list(
     train = pred_tr_s * sd_y + mu_y,
-    test  = pred_te_s * sd_y + mu_y
+    test  = pred_te_s * sd_y + mu_y,
+    pesi  = pesi_export
   )
 }
 
@@ -247,6 +257,7 @@ addestra_mlp <- function(X_tr, y_tr, X_te, epochs = 400, lr = 0.003) {
 # ------------------------------------------------------------------------------
 risultati <- list()
 residui_list <- list()
+modelli_salvati <- list() # [AGGIUNTA SHINY]
 k <- 1
 
 for (nome_set in names(lista_set)) {
@@ -330,6 +341,15 @@ for (nome_set in names(lista_set)) {
     Residuo       = y_test - out_dl$test
   )
   k <- k + 1
+  
+  # [AGGIUNTA SHINY] Archiviazione modelli addestrati per il set corrente
+  modelli_salvati[[nome_set]] <- list(
+    vars  = colnames(X_tr),
+    ols   = fit_lm,
+    ridge = fit_ridge,
+    rf    = fit_rf,
+    mlp   = out_dl$pesi
+  )
 }
 
 tabella_finale <- bind_rows(risultati)
@@ -582,3 +602,23 @@ ggsave(
   file.path(dir_gfx_04, "rf_variable_importance.png"),
   plot = g_imp_rf, width = 9.5, height = 6.2, dpi = 300, bg = "white"
 )
+
+# ------------------------------------------------------------------------------
+# 7. [AGGIUNTA SHINY] SALVATAGGIO PACCHETTO MODELLI PER LA DASHBOARD INTERATTIVA
+# ------------------------------------------------------------------------------
+lista_vars_set <- lapply(lista_set, function(x) colnames(x$tr))
+
+saveRDS(
+  list(
+    df             = df,
+    idx_train      = idx_train,
+    regressori_21  = regressori_21,
+    medie_tr       = medie_tr,
+    sd_tr          = sd_tr,
+    lista_vars_set = lista_vars_set,
+    tabella_finale = tabella_finale,
+    modelli        = modelli_salvati
+  ),
+  file = "modelli_shiny_tesi.rds"
+)
+cat("\n[OK] File 'modelli_shiny_tesi.rds' salvato correttamente per app.R!\n")
