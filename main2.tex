@@ -1,0 +1,120 @@
+\documentclass[12pt, a4paper]{report}
+
+\usepackage[a4paper, margin=3cm]{geometry}
+\usepackage[italian]{babel}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage[export]{adjustbox}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage[section]{placeins}
+\usepackage{hyperref}
+
+% Profondità dell'indice: livello 0 (chapter) e livello 1 (section)
+\setcounter{tocdepth}{1}
+
+% Ottimizzazione gestione float per evitare accodamenti su più pagine
+\captionsetup{font=small, labelfont=bf, skip=6pt}
+\renewcommand{\topfraction}{0.90}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.75}
+\setcounter{topnumber}{4}
+\setcounter{bottomnumber}{3}
+\setcounter{totalnumber}{6}
+
+\title{L'utilizzo degli open data per analizzare le determinanti della fecondità nei Paesi europei}
+\author{Alessandro La Gamba}
+\date{}
+
+\begin{document}
+
+\maketitle
+\tableofcontents
+
+% ==============================================================================
+% CAPITOLO NON NUMERATO: INTRODUZIONE E RASSEGNA DELLA LETTERATURA
+% ==============================================================================
+\chapter*{Introduzione e Rassegna della Letteratura}
+\addcontentsline{toc}{chapter}{Introduzione e Rassegna della Letteratura}
+\markboth{Introduzione e Rassegna della Letteratura}{}
+
+\section*{Il calo delle nascite in Europa}
+\addcontentsline{toc}{section}{Il calo delle nascite in Europa}
+
+Negli ultimi decenni i Paesi europei hanno registrato una riduzione costante dei tassi di natalità, accompagnata da un progressivo innalzamento della speranza di vita. Nella quasi totalità delle economie europee il numero medio di figli per donna si colloca stabilmente al di sotto della soglia di rimpiazzo generazionale, pari a circa $2{,}1$ figli per donna, livello necessario a mantenere costante la dimensione della popolazione in assenza di saldi migratori positivi.
+
+Dal punto di vista economico e statistico, la contrazione delle nascite modifica nel tempo la struttura per età della popolazione. Da un lato si riduce l'incidenza della fascia in età lavorativa rispetto al totale dei residenti, con possibili implicazioni sull'offerta di lavoro e sulla crescita potenziale; dall'altro aumenta il rapporto tra popolazione anziana e contribuenti attivi, accrescendo la pressione sulla spesa pensionistica e sanitaria.
+
+L'andamento demografico non è inoltre uniforme sul territorio. I grandi centri urbani continuano ad attrarre popolazione giovane grazie alle opportunità occupazionali, ma presentano costi abitativi elevati che tendono a ritardare o limitare le scelte familiari. Le aree interne e periferiche subiscono invece contemporaneamente il calo delle nascite e l'emigrazione giovanile, con effetti sulla tenuta dei servizi locali.
+
+Individuare quali fattori economici, lavorativi, abitativi e istituzionali siano maggiormente associati all'evoluzione della fecondità consente quindi di fornire una lettura empirica del fenomeno e di inquadrare il dibattito sulle politiche pubbliche di sostegno alle famiglie, senza pretese di identificazione causale diretta su dati aggregati.
+
+\section*{Principali contributi della letteratura}
+\addcontentsline{toc}{section}{Principali contributi della letteratura}
+
+La letteratura demografica ed economica ha analizzato il calo della fecondità intrecciando meccanismi di calendario, vincoli strutturali e condizioni materiali dei nuclei familiari. Alle basi teoriche classiche si affiancano contributi empirici più recenti sulle disparità territoriali, sull'abitazione e sulla disponibilità di servizi, che orientano la scelta delle variabili e i segni attesi di questo studio.
+
+\subsection*{Quadro teorico e dinamiche di calendario}
+I contributi seminali della demografia europea mostrano che il declino della fecondità nelle economie avanzate non è riconducibile a un solo fattore. Kohler, Billari e Ortega \cite{kohler2002emergence} hanno inquadrato il fenomeno della \textit{lowest-low fertility} (sotto la soglia di $1{,}3$ figli per donna) come l'esito combinato del rinvio del calendario riproduttivo, di interazioni sociali e di vincoli istituzionali e del mercato del lavoro. In questa prospettiva, Bongaarts e Feeney \cite{bongaarts1998quantum} hanno formalizzato l'effetto tempo (\textit{tempo effect}): variazioni nell'età media al parto distorcono temporaneamente i tassi trasversali (come il TFR), un aspetto metodologicamente rilevante quando \texttt{eta\_primo\_figlio} entra tra i regressori.
+
+Sul piano istituzionale e culturale, McDonald \cite{mcdonald2000gender} ha collegato la persistenza di una bassa fecondità all'asimmetria tra l'equità di genere nelle istituzioni orientate all'individuo (istruzione e mercato del lavoro) e la minore equità nelle istituzioni orientate alla famiglia (cura e divisione del lavoro domestico).
+
+\subsection*{Mercato del lavoro, ciclo economico e politiche familiari}
+Sul versante economico, Adserà \cite{adsera2004changing} ha mostrato che l'instabilità occupazionale e la disoccupazione — in particolare giovanile e femminile — si accompagnano a un rinvio delle nascite, con intensità diversa a seconda delle istituzioni del mercato del lavoro. Con dati panel su Paesi OCSE, Luci-Greulich e Thévenon \cite{lucigreulich2013impact} offrono un termine di confronto diretto per l'analisi longitudinale del Capitolo 2, evidenziando che trasferimenti monetari, congedi e servizi per l'infanzia si associano a livelli di fecondità più elevati solo quando sono continui e coerenti con l'occupazione femminile.
+
+Gli shock macroeconomici modulano ulteriormente queste dinamiche. Matysiak, Sobotka e Vignoli \cite{matysiak2021great} documentano come la Grande Recessione abbia inciso in modo eterogeneo sulle nascite in Europa, mentre Van Wijk e Billari \cite{van2024fertility} mostrano che il rinvio della genitorialità non dipende soltanto dalla percezione di precarietà, ma anche dal raggiungimento di soglie di reddito effettivo, specie per la componente femminile. In modo coerente, Oberndorfer et al.\ \cite{oberndorfer2025parental} rilevano cali eterogenei per istruzione e reddito durante la pandemia di COVID-19.
+
+\subsection*{Condizioni abitative, territori, istruzione e aspettative}
+Accanto al reddito, la condizione abitativa condiziona la formazione del nucleo familiare. Lersch \cite{lersch2025wealth} evidenzia il ruolo della ricchezza e della stabilità abitativa nelle transizioni familiari, mentre Van Wijk e Feijten \cite{van2025rising} osservano che l'aumento dei prezzi immobiliari si associa a divari di fecondità tra chi vive in locazione e chi è proprietario.
+
+Le medie nazionali possono inoltre mascherare eterogeneità territoriali marcate: Caro-Barrera et al.\ \cite{rafael2022projecting} mostrano differenze regionali e comunali in Spagna legate a migrazioni e struttura per età, mentre Comolli et al.\ \cite{comolli2025fertility} evidenziano in Italia divergenze tra aree interne e contesti urbani lungo la transizione al primo e al secondo figlio. Studi su contesti in rapida trasformazione, come il delta del fiume Yangtze \cite{wang2025factors}, vanno nella direzione di un legame tra maggiore istruzione terziaria, rinvio del calendario e ruolo dei servizi per l'infanzia. Infine, la letteratura richiama il ruolo delle aspettative economiche e istituzionali \cite{vignoli2026data} e dei costi di accesso alla PMA rispetto al reddito \cite{silvestri2026cost}.
+
+\subsection*{Segni attesi per gruppi di variabili}
+In coerenza con il quadro richiamato, per i principali blocchi di regressori si attendono le seguenti associazioni condizionate (da verificare con cautela per la possibile endogeneità e causalità inversa su dati aggregati):
+\begin{itemize}[label={--}, leftmargin=*]
+    \item \textbf{Calendario e stabilità familiare:} \texttt{eta\_primo\_figlio} e \texttt{tasso\_divorzi} sono attesi con associazione prevalentemente negativa sul TFR trasversale (anche per l'effetto tempo).
+    \item \textbf{Mercato del lavoro e capitale umano:} la disoccupazione femminile è attesa con segno negativo; \texttt{occupazione\_femm\_25\_49} e \texttt{istruzione\_terz\_f} presentano segni teoricamente ambigui nel breve periodo (effetto reddito/conciliazione vs effetto sostituzione e rinvio).
+    \item \textbf{Abitazione e pressioni dei prezzi:} \texttt{sovraffollamento\_abitativo}, \texttt{housing\_overburden} e dinamiche dei canoni/inflazione sono attesi con segno negativo o nullo al netto degli shock comuni.
+    \item \textbf{Welfare e servizi per l'infanzia:} \texttt{spesa\_famiglia\_pil}, \texttt{spesa\_famiglia\_pps\_hab} e \texttt{asili\_nido\_0\_2} sono attesi con associazione positiva, pur con rischio di causalità inversa o endogeneità del rapporto sul PIL.
+    \item \textbf{Struttura e demografia:} \texttt{densita\_popolazione}, \texttt{indice\_dipendenza\_anziani}, \texttt{saldo\_migratorio\_tasso} e \texttt{gini} riflettono soprattutto composizione e differenze strutturali tra Paesi.
+\end{itemize}
+
+\section*{Obiettivo e struttura della tesi}
+\addcontentsline{toc}{section}{Obiettivo e struttura della tesi}
+
+Sulla base di queste indicazioni, la tesi analizza le determinanti socio-economiche della fecondità in Europa utilizzando serie storiche ufficiali Eurostat relative a $N = 29$ Paesi osservati dal $2010$ al $2023$ ($T = 14$ anni, per un totale di $406$ osservazioni). L'indagine combina due approcci metodologici complementari: l'econometria dei dati panel, volta a stimare le associazioni delle variazioni temporali interne a ciascun Paese sul tasso di fecondità, e gli algoritmi di Machine Learning, impiegati per valutare la capacità predittiva fuori campione degli indicatori socio-economici.
+
+\subsection*{Domande di ricerca e ipotesi}
+\begin{enumerate}[label=\textbf{RQ\arabic*.}, leftmargin=*]
+    \item \textbf{Associazioni longitudinali (Capitolo 2):} in che misura le variazioni \textit{within} di mercato del lavoro, abitazione, istruzione e welfare si associano al TFR al netto degli effetti fissi di Paese e di anno, e tali associazioni differiscono per ritardo temporale o per ordine di nascita?
+    \item \textbf{Capacità predittiva e non linearità (Capitolo 3):} modelli non parametrici e neurali migliorano la previsione fuori campione del TFR rispetto a OLS e Ridge, e in che misura il risultato risente della struttura di panel della validazione?
+\end{enumerate}
+
+L'ipotesi di lavoro è che i risultati vadano nella direzione dei segni attesi sopra indicati, con una maggiore rilevanza dei vincoli abitativi e occupazionali lungo l'orizzonte temporale, ma con una lettura strettamente associativa e soggetta ai limiti di aggregazione nazionale.
+
+\subsection*{Articolazione del lavoro}
+Il lavoro è articolato in tre capitoli, una sezione conclusiva e un'applicazione web interattiva:
+\begin{itemize}[label={--}, leftmargin=*]
+    \item \textbf{Capitolo 1 (Costruzione del Dataset e Analisi Esplorativa):} illustra il perimetro Open Data, i criteri di selezione delle variabili, la procedura di estrazione e pulizia dei dati Eurostat, le statistiche descrittive, l'analisi delle correlazioni (\textit{within} e \textit{between}), l'Analisi delle Componenti Principali (PCA) e la diagnostica di multicollinearità tramite \textit{Variance Inflation Factor} (VIF).
+    \item \textbf{Capitolo 2 (Analisi Econometrica Panel):} confronta diversi stimatori panel per selezionare il modello a effetti fissi bidirezionali (\textit{Two-Way Fixed Effects}, TWFE), analizza gli effetti ritardati nel tempo ($t-1$ e $t-2$), verifica la coerenza tra ordini di nascita e controlla la robustezza per molteplicità dei test.
+    \item \textbf{Capitolo 3 (Modelli Predittivi e Machine Learning):} confronta quattro famiglie di algoritmi (Regressione Lineare OLS, Ridge Regression, Random Forest e Rete Neurale MLP) su quattro insiemi di variabili, discute la sensibilità alla profondità della rete e i limiti della validazione su panel, e presenta la dashboard interattiva Shiny pubblicata su \texttt{shinyapps.io} (\url{https://alelg.shinyapps.io/Denatalita_alg/}).
+    \item \textbf{Conclusioni:} sintetizza i principali risultati empirici, discute le implicazioni per le politiche familiari come ipotesi da verificare e delimita i limiti metodologici (inclusa la fallacia ecologica) e gli sviluppi futuri.
+\end{itemize}
+
+% ==============================================================================
+% CAPITOLO 1: COSTRUZIONE DEL DATASET E ANALISI ESPLORATIVA
+% ==============================================================================
+
+\bibliographystyle{plain}
+\bibliography{Bibleografia}
+
+\end{document}
