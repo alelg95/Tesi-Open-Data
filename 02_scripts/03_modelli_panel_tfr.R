@@ -1,37 +1,92 @@
 # ==============================================================================
 # SCRIPT 3: ANALISI ECONOMETRICA PANEL (STATICA, DINAMICA E PER ORDINE DI NASCITA)
-# Input:  panel_tesi_0NA_definitivo.csv (N = 29 Paesi, 2010-2023, NT = 406)
-# Output: Stampe diagnostiche complete su console R e 7 grafici in RStudio Plots
-#         8 tabelle LaTeX in 10_images/tables/03_Modelli_Panel/
-#         7 grafici PNG ad alta leggibilità A4 in 10_images/graphics/03_Modelli_Panel/
+# Input:  01_data/panel_tesi_0NA_definitivo.csv (output di 01_DataDownload.R)
+#         01_data/regressori_esplorativa.rds    (output di 02_analisi_esplorativa_tfr.R)
+# Output: Stampe diagnostiche complete su console R e 7 grafici nel pannello Plots
+#         9 tabelle LaTeX in 03_outputs/tables/03_Modelli_Panel/
+#         7 grafici PDF vettoriali (16 cm, A4) in 03_outputs/graphics/03_Modelli_Panel/
 # ==============================================================================
 
-library(dplyr)
-library(plm)
-library(lmtest)
-library(sandwich)
-library(car)
-library(ggplot2)
-library(scales)
-library(knitr)
+rm(list = ls())
+if (length(dev.list()) > 0) graphics.off()
 
-# 1. Caricamento dataset e dichiarazione struttura Panel (N = 29, T = 14)
-df <- read.csv("panel_tesi_0NA_definitivo.csv") %>%
+suppressPackageStartupMessages({
+  library(dplyr)
+  library(plm)
+  library(lmtest)
+  library(sandwich)
+  library(car)
+  library(ggplot2)
+  library(scales)
+  library(knitr)
+})
+
+# --- Percorsi coerenti con Script 1 e Script 2 ---
+path_input   <- file.path("01_data", "panel_tesi_0NA_definitivo.csv")
+path_reg_in  <- file.path("01_data", "regressori_esplorativa.rds")
+dir_tab_03   <- file.path("03_outputs", "tables", "03_Modelli_Panel")
+dir_gfx_03   <- file.path("03_outputs", "graphics", "03_Modelli_Panel")
+
+dir.create(dir_tab_03, recursive = TRUE, showWarnings = FALSE)
+dir.create(dir_gfx_03, recursive = TRUE, showWarnings = FALSE)
+
+# ==============================================================================
+# 1. CARICAMENTO DATASET, RISCALATURA (NOTA PAG. 33) E STRUTTURA PANEL
+# ==============================================================================
+
+if (!file.exists(path_input)) {
+  stop("File non trovato: ", path_input, ". Eseguire prima 01_DataDownload.R.")
+}
+
+df <- read.csv(path_input, stringsAsFactors = FALSE) %>%
   arrange(geo, year)
+
+target <- "tfr_tot"
+
+if (file.exists(path_reg_in)) {
+  reg_info       <- readRDS(path_reg_in)
+  regressori_sel <- reg_info$regressori_selezionati
+  cat("Caricata lista regressori validati da:", path_reg_in, "\n")
+} else {
+  warning("File ", path_reg_in, " non trovato: uso fallback automatico sui nomi colonna.")
+  escludi <- c("geo", "year", target, "tfr_1", "tfr_2",
+               "quota_primo_figlio", "quota_secondo_figlio", "disocc_giovanile")
+  regressori_sel <- setdiff(names(df), escludi)
+}
+
+k_reg <- length(regressori_sel)
+
+# Riscalatura variabili ad alta magnitudine per eliminare stime/SE pari a 0.0000
+df <- df %>%
+  mutate(
+    reddito_mediano_pps    = reddito_mediano_pps / 1000,    # migliaia di PPS
+    densita_popolazione    = densita_popolazione / 100,     # centinaia di ab./km^2
+    spesa_famiglia_pps_hab = spesa_famiglia_pps_hab / 100,  # centinaia di PPS/ab.
+    tfr_diff               = tfr_1 - tfr_2                  # differenza per test H0: b1 = b2
+  )
+
+stopifnot(
+  all(c("geo", "year", target, regressori_sel) %in% names(df)),
+  sum(is.na(df[, c("geo", "year", target, regressori_sel)])) == 0L
+)
+
+cat(sprintf("Panel caricato: NT = %d | Paesi = %d | Anni = %d (%d-%d) | Regressori = %d\n",
+            nrow(df), length(unique(df$geo)), length(unique(df$year)),
+            min(df$year), max(df$year), k_reg))
+cat("Riscalature applicate: reddito_mediano_pps (/1000, migliaia PPS), ",
+    "densita_popolazione (/100, centinaia ab./km^2), ",
+    "spesa_famiglia_pps_hab (/100, centinaia PPS/ab.).\n", sep = "")
+cat(sprintf("Osservazioni non mancanti sui target secondari: tfr_1 = %d, tfr_2 = %d, tfr_diff = %d\n\n",
+            sum(!is.na(df$tfr_1)), sum(!is.na(df$tfr_2)), sum(!is.na(df$tfr_diff))))
 
 pdata <- pdata.frame(df, index = c("geo", "year"))
 
-target <- "tfr_tot"
-escludi <- c("geo", "year", target, "tfr_1", "tfr_2",
-             "quota_primo_figlio", "quota_secondo_figlio", "disocc_giovanile")
-regressori_sel <- setdiff(names(df), escludi) # 21 regressori validati (mantenuta disocc_femm)
-
 form_panel <- as.formula(paste(target, "~", paste(regressori_sel, collapse = " + ")))
 
-# Funzione helper per formattare coefficiente + stelle di significatività + (SE robusto Arellano)
+# Helper formattazione: stima + stelle + (SE robusto Arellano)
 format_coef <- function(ct_obj, vars) {
   sapply(vars, function(v) {
-    if (!v %in% rownames(ct_obj)) return("")
+    if (!v %in% rownames(ct_obj)) return("-")
     b  <- ct_obj[v, "Estimate"]
     se <- ct_obj[v, "Std. Error"]
     p  <- ct_obj[v, "Pr(>|t|)"]
@@ -40,21 +95,22 @@ format_coef <- function(ct_obj, vars) {
   })
 }
 
-# Tema grafico ad alto contrasto calibrato per stampa A4 verticale (scala 1:1)
-tema_tesi <- function(base_size = 11.5) {
+# Tema grafico calibrato per stampa A4 (larghezza 16 cm)
+tema_tesi <- function(base_size = 10.5) {
   theme_bw(base_size = base_size) +
     theme(
-      plot.title       = element_text(face = "bold", size = base_size + 1.5, color = "grey10"),
-      plot.subtitle    = element_text(size = base_size - 1.5, color = "grey30", margin = margin(b = 8)),
+      plot.title       = element_text(face = "bold", size = base_size + 1.0, color = "grey10"),
+      plot.subtitle    = element_text(size = base_size - 1.2, color = "grey30", margin = margin(b = 8)),
       axis.title       = element_text(face = "bold", size = base_size - 0.5, color = "grey15"),
-      axis.text        = element_text(size = base_size - 1.5, color = "grey15"),
-      legend.title     = element_text(face = "bold", size = base_size - 1, color = "grey15"),
-      legend.text      = element_text(size = base_size - 1.5, color = "grey15"),
+      axis.text        = element_text(size = base_size - 1.2, color = "grey15"),
+      legend.title     = element_text(face = "bold", size = base_size - 0.8, color = "grey15"),
+      legend.text      = element_text(size = base_size - 1.2, color = "grey15"),
       legend.position  = "bottom",
       strip.background = element_rect(fill = "grey94", color = "grey75"),
-      strip.text       = element_text(face = "bold", size = base_size - 1.5, color = "grey10"),
+      strip.text       = element_text(face = "bold", size = base_size - 1.2, color = "grey10"),
       panel.grid.minor = element_blank(),
-      panel.grid.major = element_line(color = "grey88", linewidth = 0.4)
+      panel.grid.major = element_line(color = "grey88", linewidth = 0.4),
+      plot.margin      = margin(t = 8, r = 12, b = 8, l = 8, unit = "pt")
     )
 }
 
@@ -71,42 +127,52 @@ mod_twfe   <- plm(form_panel, data = pdata, model = "within", effect = "twoways"
 # 3. TEST FORMALI DI SPECIFICAZIONE (POOLABILITY, HAUSMAN, EFFETTI TEMPORALI)
 # ==============================================================================
 
+f_ind   <- pFtest(mod_fe, mod_pooled)
+f_time  <- pFtest(mod_twfe, mod_fe)
+haus    <- phtest(mod_fe, mod_re)
+
 cat("\n=== 1. TEST F PER EFFETTI FISSI INDIVIDUALI (FE vs POOLED OLS) ===\n")
-print(pFtest(mod_fe, mod_pooled))
+print(f_ind)
 
 cat("\n=== 2. TEST F PER EFFETTI FISSI TEMPORALI (TWFE vs ONE-WAY FE) ===\n")
-print(pFtest(mod_twfe, mod_fe))
+print(f_time)
 
 cat("\n=== 3. TEST DI HAUSMAN (ONE-WAY FE vs RANDOM EFFECTS) ===\n")
-print(phtest(mod_fe, mod_re))
+print(haus)
 
 # Verifica VIF Two-Way Within (depurando sia da medie Paese che da medie Anno)
 df_tw_within <- df %>%
   group_by(geo) %>%
   mutate(across(all_of(c(target, regressori_sel)), ~ .x - mean(.x))) %>%
+  ungroup() %>%
   group_by(year) %>%
   mutate(across(all_of(c(target, regressori_sel)), ~ .x - mean(.x))) %>%
   ungroup()
 
 vif_tw <- round(vif(lm(form_panel, data = df_tw_within))[regressori_sel], 2)
-cat("\n=== VIF TWO-WAY WITHIN (21 REGRESSORI DEPURATI DA PAESE E ANNO) ===\n")
+cat(sprintf("\n=== VIF TWO-WAY WITHIN (%d REGRESSORI DEPURATI DA PAESE E ANNO) ===\n", k_reg))
 print(sort(vif_tw, decreasing = TRUE))
 
 # ==============================================================================
 # 4. DIAGNOSTICA DEI RESIDUI (AUTOCORRELAZIONE, DIPENDENZA TRASVERSALE, ETEROSCH.)
 # ==============================================================================
 
+bg_test <- pbgtest(mod_twfe)
+cd_fe   <- pcdtest(mod_fe, test = "cd")
+cd_twfe <- pcdtest(mod_twfe, test = "cd")
+bp_test <- bptest(form_panel, data = df, studentize = TRUE)
+
 cat("\n=== 4A. TEST DI CORRELAZIONE SERIALE DI BREUSCH-GODFREY / WOOLDRIDGE (TWFE) ===\n")
-print(pbgtest(mod_twfe))
+print(bg_test)
 
 cat("\n=== 4B. TEST DI DIPENDENZA TRASVERSALE DI PESARAN CD (FE vs TWFE) ===\n")
 cat("--- Su One-Way FE ---\n")
-print(pcdtest(mod_fe, test = "cd"))
+print(cd_fe)
 cat("--- Su Two-Way FE ---\n")
-print(pcdtest(mod_twfe, test = "cd"))
+print(cd_twfe)
 
 cat("\n=== 4C. TEST DI ETEROSCHEDASTICITÀ DI BREUSCH-PAGAN ===\n")
-print(bptest(form_panel, data = df, studentize = TRUE))
+print(bp_test)
 
 # ==============================================================================
 # 5. INFERENZA ROBUSTA (CLUSTER-ROBUST STANDARD ERRORS DI ARELLANO)
@@ -126,7 +192,8 @@ tabella_modelli <- data.frame(
   FE_OneWay  = format_coef(rob_fe,     regressori_sel),
   Random_Eff = format_coef(rob_re,     regressori_sel),
   TWFE       = format_coef(rob_twfe,   regressori_sel),
-  row.names  = NULL
+  row.names  = NULL,
+  stringsAsFactors = FALSE
 )
 
 cat("\n=== TABELLA COMPARATA DEI 4 MODELLI PANEL (STIMA E SE ROBUSTO CLUSTER PAESE) ===\n")
@@ -143,7 +210,8 @@ fit_stats <- data.frame(
                     summary(mod_fe)$r.squared["adjrsq"],
                     summary(mod_re)$r.squared["adjrsq"],
                     summary(mod_twfe)$r.squared["adjrsq"]), 4),
-  N_Oss   = c(nobs(mod_pooled), nobs(mod_fe), nobs(mod_re), nobs(mod_twfe))
+  N_Oss   = c(nobs(mod_pooled), nobs(mod_fe), nobs(mod_re), nobs(mod_twfe)),
+  stringsAsFactors = FALSE
 )
 print(fit_stats, row.names = FALSE)
 
@@ -153,30 +221,33 @@ print(fit_stats, row.names = FALSE)
 
 ef_anni <- fixef(mod_twfe, effect = "time")
 df_ef_anni <- data.frame(
-  Anno = as.numeric(names(ef_anni)),
+  Anno          = as.numeric(names(ef_anni)),
   Effetto_Tempo = as.numeric(ef_anni) - as.numeric(ef_anni)[1]
 )
 
+cat("\n=== EFFETTI FISSI TEMPORALI STIMATI (BASE 2010 = 0) ===\n")
+print(df_ef_anni %>% mutate(Effetto_Tempo = round(Effetto_Tempo, 4)), row.names = FALSE)
+
 g1_ef_anni <- ggplot(df_ef_anni, aes(x = Anno, y = Effetto_Tempo)) +
   geom_hline(yintercept = 0, linetype = "dashed", color = "grey45", linewidth = 0.7) +
-  geom_line(color = "#B2182B", linewidth = 1.2) +
-  geom_point(color = "#B2182B", size = 3.2) +
+  geom_line(color = "#B2182B", linewidth = 1.15) +
+  geom_point(color = "#B2182B", size = 3.0) +
   geom_text(
     aes(
       label = sprintf("%.3f", Effetto_Tempo),
       vjust = ifelse(Anno %in% c(2011, 2013, 2015, 2020, 2022, 2023), 1.8, -1.1)
     ),
-    size = 3.2, fontface = "bold", color = "grey15"
+    size = 3.0, fontface = "bold", color = "grey15"
   ) +
   scale_x_continuous(breaks = 2010:2023) +
   scale_y_continuous(expand = expansion(mult = c(0.18, 0.16))) +
   labs(
-    title = "Effetti Fissi Temporali Stimati nel Modello TWFE (Base: 2010 = 0)",
-    subtitle = "Variazione media comune del TFR europeo al netto dei 21 regressori e degli effetti Paese",
-    x = "Anno",
-    y = "Effetto Fisso Temporale (Delta TFR vs 2010)"
+    title    = "Effetti Fissi Temporali Stimati nel Modello TWFE (Base: 2010 = 0)",
+    subtitle = sprintf("Variazione media comune del TFR europeo al netto dei %d regressori e degli effetti Paese", k_reg),
+    x        = "Anno",
+    y        = "Effetto Fisso Temporale (Delta TFR vs 2010)"
   ) +
-  tema_tesi(base_size = 11.5) +
+  tema_tesi(base_size = 10.5) +
   theme(axis.text.x = element_text(angle = 35, hjust = 1))
 
 print(g1_ef_anni)
@@ -186,90 +257,143 @@ print(g1_ef_anni)
 # ==============================================================================
 
 regressori_lag1 <- paste0("lag(", regressori_sel, ", 1)")
-form_lag1 <- as.formula(paste("tfr_tot ~", paste(regressori_lag1, collapse = " + ")))
-mod_twfe_lag1 <- plm(form_lag1, data = pdata, model = "within", effect = "twoways")
-rob_twfe_lag1 <- coeftest(mod_twfe_lag1, vcov = vcovHC(mod_twfe_lag1, method = "arellano", type = "HC1", cluster = "group"))
-rownames(rob_twfe_lag1) <- regressori_sel
+form_lag1       <- as.formula(paste("tfr_tot ~", paste(regressori_lag1, collapse = " + ")))
+mod_twfe_lag1   <- plm(form_lag1, data = pdata, model = "within", effect = "twoways")
+rob_twfe_lag1   <- coeftest(mod_twfe_lag1, vcov = vcovHC(mod_twfe_lag1, method = "arellano", type = "HC1", cluster = "group"))
+rownames(rob_twfe_lag1) <- sub("^lag\\((.+), [0-9]+\\)$", "\\1", rownames(rob_twfe_lag1))
 
 regressori_lag2 <- paste0("lag(", regressori_sel, ", 2)")
-form_lag2 <- as.formula(paste("tfr_tot ~", paste(regressori_lag2, collapse = " + ")))
-mod_twfe_lag2 <- plm(form_lag2, data = pdata, model = "within", effect = "twoways")
-rob_twfe_lag2 <- coeftest(mod_twfe_lag2, vcov = vcovHC(mod_twfe_lag2, method = "arellano", type = "HC1", cluster = "group"))
-rownames(rob_twfe_lag2) <- regressori_sel
+form_lag2       <- as.formula(paste("tfr_tot ~", paste(regressori_lag2, collapse = " + ")))
+mod_twfe_lag2   <- plm(form_lag2, data = pdata, model = "within", effect = "twoways")
+rob_twfe_lag2   <- coeftest(mod_twfe_lag2, vcov = vcovHC(mod_twfe_lag2, method = "arellano", type = "HC1", cluster = "group"))
+rownames(rob_twfe_lag2) <- sub("^lag\\((.+), [0-9]+\\)$", "\\1", rownames(rob_twfe_lag2))
 
 tabella_lag <- data.frame(
   Variabile         = regressori_sel,
   TWFE_Contemp_t    = format_coef(rob_twfe,      regressori_sel),
   TWFE_Ritardato_t1 = format_coef(rob_twfe_lag1, regressori_sel),
   TWFE_Ritardato_t2 = format_coef(rob_twfe_lag2, regressori_sel),
-  row.names         = NULL
+  row.names         = NULL,
+  stringsAsFactors  = FALSE
 )
 
-cat("\n=== CONFRONTO TWFE CONTEMPORANEO (t, N=406) VS RITARDATI (t-1, N=377 E t-2, N=348) ===\n")
+cat("\n=== CONFRONTO TWFE CONTEMPORANEO (t) VS RITARDATI (t-1 E t-2) ===\n")
 print(tabella_lag, row.names = FALSE)
 
-cat("\n--- Statistiche di adattamento (t vs t-1 vs t-2) ---\n")
-print(data.frame(
+fit_lag <- data.frame(
   Specificazione = c("TWFE Contemporaneo (t)", "TWFE Ritardato (t-1)", "TWFE Ritardato (t-2)"),
-  R2_Within      = round(c(summary(mod_twfe)$r.squared["rsq"],
+  `R2 Within`    = round(c(summary(mod_twfe)$r.squared["rsq"],
                            summary(mod_twfe_lag1)$r.squared["rsq"],
                            summary(mod_twfe_lag2)$r.squared["rsq"]), 4),
-  Adj_R2         = round(c(summary(mod_twfe)$r.squared["adjrsq"],
+  `Adj. R2`      = round(c(summary(mod_twfe)$r.squared["adjrsq"],
                            summary(mod_twfe_lag1)$r.squared["adjrsq"],
                            summary(mod_twfe_lag2)$r.squared["adjrsq"]), 4),
-  Osservazioni   = c(nobs(mod_twfe), nobs(mod_twfe_lag1), nobs(mod_twfe_lag2))
-), row.names = FALSE)
+  Osservazioni   = c(nobs(mod_twfe), nobs(mod_twfe_lag1), nobs(mod_twfe_lag2)),
+  check.names    = FALSE,
+  stringsAsFactors = FALSE
+)
+
+cat("\n--- Statistiche di adattamento (t vs t-1 vs t-2) ---\n")
+print(fit_lag, row.names = FALSE)
 
 # ==============================================================================
-# 8. ESTENSIONE B: SCOMPOSIZIONE PER ORDINE DI NASCITA (TFR_TOT vs TFR_1 vs TFR_2)
+# 8. ESTENSIONE B: ORDINE DI NASCITA (TFR_TOT vs TFR_1 vs TFR_2) E TEST UGUAGLIANZA
 # ==============================================================================
 
-form_tfr1 <- as.formula(paste("tfr_1 ~", paste(regressori_sel, collapse = " + ")))
-form_tfr2 <- as.formula(paste("tfr_2 ~", paste(regressori_sel, collapse = " + ")))
+form_tfr1 <- as.formula(paste("tfr_1 ~",    paste(regressori_sel, collapse = " + ")))
+form_tfr2 <- as.formula(paste("tfr_2 ~",    paste(regressori_sel, collapse = " + ")))
+form_diff <- as.formula(paste("tfr_diff ~", paste(regressori_sel, collapse = " + ")))
 
-mod_twfe_1 <- plm(form_tfr1, data = pdata, model = "within", effect = "twoways")
-mod_twfe_2 <- plm(form_tfr2, data = pdata, model = "within", effect = "twoways")
+mod_twfe_1    <- plm(form_tfr1, data = pdata, model = "within", effect = "twoways")
+mod_twfe_2    <- plm(form_tfr2, data = pdata, model = "within", effect = "twoways")
+mod_twfe_diff <- plm(form_diff, data = pdata, model = "within", effect = "twoways")
 
-rob_twfe_1 <- coeftest(mod_twfe_1, vcov = vcovHC(mod_twfe_1, method = "arellano", type = "HC1", cluster = "group"))
-rob_twfe_2 <- coeftest(mod_twfe_2, vcov = vcovHC(mod_twfe_2, method = "arellano", type = "HC1", cluster = "group"))
+rob_twfe_1    <- coeftest(mod_twfe_1,    vcov = vcovHC(mod_twfe_1,    method = "arellano", type = "HC1", cluster = "group"))
+rob_twfe_2    <- coeftest(mod_twfe_2,    vcov = vcovHC(mod_twfe_2,    method = "arellano", type = "HC1", cluster = "group"))
+rob_twfe_diff <- coeftest(mod_twfe_diff, vcov = vcovHC(mod_twfe_diff, method = "arellano", type = "HC1", cluster = "group"))
+
+# Verifica algebrica: b(tfr_diff) == b(tfr_1) - b(tfr_2) sullo stesso campione (N = 400)
+max_diff_check <- max(abs(rob_twfe_diff[regressori_sel, "Estimate"] -
+                            (rob_twfe_1[regressori_sel, "Estimate"] - rob_twfe_2[regressori_sel, "Estimate"])))
+stopifnot(max_diff_check < 1e-8)
 
 tabella_ordini <- data.frame(
   Variabile          = regressori_sel,
-  TFR_Totale         = format_coef(rob_twfe,   regressori_sel),
-  TFR_Primo_Figlio   = format_coef(rob_twfe_1, regressori_sel),
-  TFR_Secondo_Figlio = format_coef(rob_twfe_2, regressori_sel),
-  row.names          = NULL
+  TFR_Totale         = format_coef(rob_twfe,      regressori_sel),
+  TFR_Primo_Figlio   = format_coef(rob_twfe_1,    regressori_sel),
+  TFR_Secondo_Figlio = format_coef(rob_twfe_2,    regressori_sel),
+  Diff_1_vs_2        = format_coef(rob_twfe_diff, regressori_sel),
+  row.names          = NULL,
+  stringsAsFactors   = FALSE
 )
 
-cat("\n=== CONFRONTO TWFE PER ORDINE DI NASCITA: TFR_TOT vs TFR_1 vs TFR_2 ===\n")
+cat("\n=== CONFRONTO TWFE PER ORDINE DI NASCITA + TEST FORMALE H0: b(tfr_1) = b(tfr_2) ===\n")
 print(tabella_ordini, row.names = FALSE)
 
+fit_ordini <- data.frame(
+  `Variabile Dipendente` = c("tfr_tot (Totale)", "tfr_1 (Primo figlio)", "tfr_2 (Secondo figlio)"),
+  `R2 Within`            = round(c(summary(mod_twfe)$r.squared["rsq"],
+                                   summary(mod_twfe_1)$r.squared["rsq"],
+                                   summary(mod_twfe_2)$r.squared["rsq"]), 4),
+  `Adj. R2`              = round(c(summary(mod_twfe)$r.squared["adjrsq"],
+                                   summary(mod_twfe_1)$r.squared["adjrsq"],
+                                   summary(mod_twfe_2)$r.squared["adjrsq"]), 4),
+  Osservazioni           = c(nobs(mod_twfe), nobs(mod_twfe_1), nobs(mod_twfe_2)),
+  check.names            = FALSE,
+  stringsAsFactors       = FALSE
+)
+
 cat("\n--- Statistiche di adattamento per Ordine di Nascita ---\n")
-print(data.frame(
-  Variabile_Dipendente = c("tfr_tot (Totale)", "tfr_1 (Primo figlio)", "tfr_2 (Secondo figlio)"),
-  R2_Within            = round(c(summary(mod_twfe)$r.squared["rsq"],
-                                 summary(mod_twfe_1)$r.squared["rsq"],
-                                 summary(mod_twfe_2)$r.squared["rsq"]), 4),
-  Adj_R2               = round(c(summary(mod_twfe)$r.squared["adjrsq"],
-                                 summary(mod_twfe_1)$r.squared["adjrsq"],
-                                 summary(mod_twfe_2)$r.squared["adjrsq"]), 4),
-  Osservazioni         = c(nobs(mod_twfe), nobs(mod_twfe_1), nobs(mod_twfe_2))
-), row.names = FALSE)
+print(fit_ordini, row.names = FALSE)
+
+# ==============================================================================
+# 8B. CONTROLLO TEST MULTIPLI (CORREZIONE BENJAMINI-HOCHBERG, NOTA PAG. 42)
+# ==============================================================================
+
+p_all_twfe <- c(
+  rob_twfe[regressori_sel,      "Pr(>|t|)"],
+  rob_twfe_lag1[regressori_sel, "Pr(>|t|)"],
+  rob_twfe_lag2[regressori_sel, "Pr(>|t|)"],
+  rob_twfe_1[regressori_sel,    "Pr(>|t|)"],
+  rob_twfe_2[regressori_sel,    "Pr(>|t|)"]
+)
+p_bh_globale <- p.adjust(p_all_twfe, method = "BH")
+p_bh_modello <- p.adjust(rob_twfe[regressori_sel, "Pr(>|t|)"], method = "BH")
+
+tabella_bh <- data.frame(
+  Variabile         = regressori_sel,
+  Stima_TWFE        = round(rob_twfe[regressori_sel, "Estimate"], 4),
+  SE_Arellano       = round(rob_twfe[regressori_sel, "Std. Error"], 4),
+  p_grezzo          = round(rob_twfe[regressori_sel, "Pr(>|t|)"], 4),
+  p_BH_modello      = round(p_bh_modello, 4),
+  p_BH_capitolo     = round(p_bh_globale[seq_len(k_reg)], 4),
+  row.names         = NULL,
+  stringsAsFactors  = FALSE
+) %>%
+  arrange(p_grezzo)
+
+cat(sprintf("\n=== CONTROLLO TEST MULTIPLI (BH su %d coeff. TWFE base e su %d coeff. TWFE totali nel Cap. 2) ===\n",
+            k_reg, length(p_all_twfe)))
+print(tabella_bh, row.names = FALSE)
 
 # --- GRAFICO 2: Intervalli di confidenza al 95% per ordine di nascita (tfr_1 vs tfr_2) ---
-vars_focus <- c("eta_primo_figlio", "sovraffollamento_abitativo", "disocc_femm",
-                "tasso_divorzi", "istruzione_terz_f", "spesa_famiglia_pil",
-                "asili_nido_0_2", "contratti_termine_giovani")
+vars_focus <- intersect(
+  c("eta_primo_figlio", "sovraffollamento_abitativo", "disocc_femm",
+    "tasso_divorzi", "istruzione_terz_f", "spesa_famiglia_pil",
+    "asili_nido_0_2", "contratti_termine_giovani", "gender_pay_gap"),
+  regressori_sel
+)
 
 estrai_ci <- function(ct_obj, label_mod) {
-  sub_ct <- ct_obj[vars_focus, ]
+  sub_ct <- ct_obj[vars_focus, , drop = FALSE]
   data.frame(
     Modello   = label_mod,
     Variabile = rownames(sub_ct),
     Stima     = sub_ct[, "Estimate"],
     SE        = sub_ct[, "Std. Error"],
     CI_low    = sub_ct[, "Estimate"] - 1.96 * sub_ct[, "Std. Error"],
-    CI_high   = sub_ct[, "Estimate"] + 1.96 * sub_ct[, "Std. Error"]
+    CI_high   = sub_ct[, "Estimate"] + 1.96 * sub_ct[, "Std. Error"],
+    stringsAsFactors = FALSE
   )
 }
 
@@ -281,18 +405,18 @@ df_plot_ordini <- rbind(
 g2_ordini <- ggplot(df_plot_ordini, aes(x = Stima, y = reorder(Variabile, abs(Stima)), color = Modello)) +
   geom_vline(xintercept = 0, linetype = "dashed", color = "grey45", linewidth = 0.7) +
   geom_errorbar(aes(xmin = CI_low, xmax = CI_high), width = 0.28,
-                orientation = "y", position = position_dodge(width = 0.55), linewidth = 0.95) +
-  geom_point(position = position_dodge(width = 0.55), size = 3.0) +
-  scale_color_manual(values = c("TFR Primo Figlio (tfr_1)" = "#2166AC",
+                orientation = "y", position = position_dodge(width = 0.55), linewidth = 0.9) +
+  geom_point(position = position_dodge(width = 0.55), size = 2.8) +
+  scale_color_manual(values = c("TFR Primo Figlio (tfr_1)"   = "#2166AC",
                                 "TFR Secondo Figlio (tfr_2)" = "#B2182B")) +
   labs(
-    title = "Determinanti della Fecondità per Ordine di Nascita (TWFE, IC 95%)",
+    title    = "Determinanti della Fecondità per Ordine di Nascita\n(TWFE, IC 95% Arellano)",
     subtitle = "Confronto tra passaggio al primo figlio (tfr_1) e al secondo figlio (tfr_2)",
-    x = "Coefficiente Stimato (con Intervallo di Confidenza al 95%)",
-    y = NULL,
-    color = NULL
+    x        = "Coefficiente Stimato (IC 95%)",
+    y        = NULL,
+    color    = NULL
   ) +
-  tema_tesi(base_size = 11.5)
+  tema_tesi(base_size = 10.5)
 
 print(g2_ordini)
 
@@ -300,22 +424,26 @@ print(g2_ordini)
 # 9. GRAFICI AGGIUNTIVI PER IL CAPITOLO ECONOMETRICO
 # ==============================================================================
 
-vars_confronto_mod <- c("eta_primo_figlio", "sovraffollamento_abitativo", "disocc_femm",
-                        "tasso_divorzi", "istruzione_terz_f", "spesa_famiglia_pil",
-                        "inflazione_hicp")
+vars_confronto_mod <- intersect(
+  c("eta_primo_figlio", "sovraffollamento_abitativo", "disocc_femm",
+    "tasso_divorzi", "istruzione_terz_f", "spesa_famiglia_pil",
+    "inflazione_hicp"),
+  regressori_sel
+)
 
 estrai_mod_plot <- function(ct_obj, nome_mod) {
-  sub <- ct_obj[vars_confronto_mod, ]
+  sub <- ct_obj[vars_confronto_mod, , drop = FALSE]
   data.frame(
     Modello   = nome_mod,
     Variabile = rownames(sub),
     Stima     = sub[, "Estimate"],
     CI_low    = sub[, "Estimate"] - 1.96 * sub[, "Std. Error"],
-    CI_high   = sub[, "Estimate"] + 1.96 * sub[, "Std. Error"]
+    CI_high   = sub[, "Estimate"] + 1.96 * sub[, "Std. Error"],
+    stringsAsFactors = FALSE
   )
 }
 
-# --- GRAFICO 3: Confronto Coefficienti tra i 4 Modelli Panel (Pooled, FE, RE, TWFE) ---
+# --- GRAFICO 3: Confronto Coefficienti tra i 4 Modelli Panel ---
 df_plot_4mod <- rbind(
   estrai_mod_plot(rob_pooled, "1. Pooled OLS"),
   estrai_mod_plot(rob_fe,     "2. One-Way FE"),
@@ -326,8 +454,8 @@ df_plot_4mod <- rbind(
 g3_4mod <- ggplot(df_plot_4mod, aes(x = Stima, y = Variabile, color = Modello)) +
   geom_vline(xintercept = 0, linetype = "dashed", color = "grey45", linewidth = 0.7) +
   geom_errorbar(aes(xmin = CI_low, xmax = CI_high), width = 0.30,
-                orientation = "y", position = position_dodge(width = 0.65), linewidth = 0.9) +
-  geom_point(position = position_dodge(width = 0.65), size = 2.7) +
+                orientation = "y", position = position_dodge(width = 0.65), linewidth = 0.85) +
+  geom_point(position = position_dodge(width = 0.65), size = 2.5) +
   scale_color_manual(values = c(
     "1. Pooled OLS"        = "#636363",
     "2. One-Way FE"        = "#2166AC",
@@ -336,21 +464,22 @@ g3_4mod <- ggplot(df_plot_4mod, aes(x = Stima, y = Variabile, color = Modello)) 
   )) +
   guides(color = guide_legend(nrow = 2, byrow = TRUE)) +
   labs(
-    title = "Confronto delle Stime tra Specificazioni Panel (IC 95% Arellano)",
+    title    = "Confronto delle Stime tra Specificazioni Panel\n(IC 95% Arellano)",
     subtitle = "Sensibilità dei coefficienti all'introduzione degli effetti fissi Paese e Anno",
-    x = "Coefficiente Stimato (IC 95%)",
-    y = NULL,
-    color = NULL
+    x        = "Coefficiente Stimato (IC 95%)",
+    y        = NULL,
+    color    = NULL
   ) +
-  tema_tesi(base_size = 11.5)
+  tema_tesi(base_size = 10.5)
 
 print(g3_4mod)
 
-# --- GRAFICO 4: Effetti Fissi Individuali per Paese nel TWFE (Eterogeneità Strutturale) ---
+# --- GRAFICO 4: Effetti Fissi Individuali per Paese (blu = positivo, rosso = negativo) ---
 ef_paesi <- fixef(mod_twfe, effect = "individual")
 df_ef_paesi <- data.frame(
-  Paese = names(ef_paesi),
-  Effetto_Paese = as.numeric(ef_paesi) - mean(as.numeric(ef_paesi))
+  Paese         = names(ef_paesi),
+  Effetto_Paese = as.numeric(ef_paesi) - mean(as.numeric(ef_paesi)),
+  stringsAsFactors = FALSE
 ) %>%
   arrange(Effetto_Paese)
 
@@ -363,21 +492,21 @@ g4_ef_paesi <- ggplot(df_ef_paesi, aes(x = Effetto_Paese, y = reorder(Paese, Eff
       label = sprintf("%+.3f", Effetto_Paese),
       hjust = ifelse(Effetto_Paese >= 0, -0.15, 1.15)
     ),
-    size = 3.1, fontface = "bold", color = "grey15"
+    size = 2.9, fontface = "bold", color = "grey15"
   ) +
   scale_fill_manual(values = c("TRUE" = "#2166AC", "FALSE" = "#B2182B")) +
   scale_x_continuous(expand = expansion(mult = c(0.18, 0.18))) +
   labs(
-    title = "Effetti Fissi Individuali Stimati nel Modello TWFE (Media UE = 0)",
-    subtitle = "Componente strutturale non osservata del TFR nazionale a parità di 21 regressori",
-    x = "Effetto Fisso Nazionale (Delta TFR rispetto alla media europea)",
-    y = "Paese"
+    title    = "Effetti Fissi Individuali Stimati nel Modello TWFE (Media = 0)",
+    subtitle = sprintf("Componente strutturale non osservata del TFR nazionale a parità di %d regressori", k_reg),
+    x        = "Effetto Fisso Nazionale (Delta TFR rispetto alla media del campione)",
+    y        = "Paese"
   ) +
-  tema_tesi(base_size = 11)
+  tema_tesi(base_size = 10)
 
 print(g4_ef_paesi)
 
-# --- GRAFICO 5: Confronto Dinamico Completo (Tutti i 21 Regressori: t, t - 1, t - 2) ---
+# --- GRAFICO 5: Confronto Dinamico Completo (Tutti i Regressori: t, t - 1, t - 2) ---
 estrai_tutti_lag <- function(ct_obj, nome_mod) {
   data.frame(
     Modello   = nome_mod,
@@ -385,7 +514,8 @@ estrai_tutti_lag <- function(ct_obj, nome_mod) {
     Stima     = ct_obj[, "Estimate"],
     SE        = ct_obj[, "Std. Error"],
     CI_low    = ct_obj[, "Estimate"] - 1.96 * ct_obj[, "Std. Error"],
-    CI_high   = ct_obj[, "Estimate"] + 1.96 * ct_obj[, "Std. Error"]
+    CI_high   = ct_obj[, "Estimate"] + 1.96 * ct_obj[, "Std. Error"],
+    stringsAsFactors = FALSE
   )
 }
 
@@ -398,8 +528,8 @@ df_plot_lag_all <- rbind(
 g5_lag_all <- ggplot(df_plot_lag_all, aes(x = Stima, y = Modello, color = Modello)) +
   geom_vline(xintercept = 0, linetype = "dashed", color = "grey45", linewidth = 0.65) +
   geom_errorbar(aes(xmin = CI_low, xmax = CI_high), width = 0.28,
-                orientation = "y", linewidth = 0.85) +
-  geom_point(size = 2.4) +
+                orientation = "y", linewidth = 0.8) +
+  geom_point(size = 2.2) +
   facet_wrap(~ Variabile, scales = "free_x", ncol = 2) +
   scale_x_continuous(breaks = scales::breaks_pretty(n = 3)) +
   scale_color_manual(values = c(
@@ -408,24 +538,27 @@ g5_lag_all <- ggplot(df_plot_lag_all, aes(x = Stima, y = Modello, color = Modell
     "3. Ritardato (t - 2)" = "#1B9E77"
   )) +
   labs(
-    title = "Confronto Dinamico su Tutti i 21 Regressori: Lag t, t - 1 e t - 2",
+    title    = sprintf("Confronto Dinamico su Tutti i %d Regressori: Lag t, t - 1 e t - 2", k_reg),
     subtitle = "Stime puntuali e IC 95% (SE robusti Arellano, scale orizzontali libere per variabile)",
-    x = "Coefficiente Stimato",
-    y = NULL,
-    color = NULL
+    x        = "Coefficiente Stimato",
+    y        = NULL,
+    color    = NULL
   ) +
-  tema_tesi(base_size = 10.5) +
+  tema_tesi(base_size = 9.5) +
   theme(
-    axis.text.y = element_blank(),
+    axis.text.y  = element_blank(),
     axis.ticks.y = element_blank(),
-    strip.text = element_text(size = 9, face = "bold")
+    strip.text   = element_text(size = 8.5, face = "bold")
   )
 
 print(g5_lag_all)
 
 # --- GRAFICO 6: Traiettoria Dinamica degli Effetti (t -> t - 1 -> t - 2) ---
-vars_lag_focus <- c("eta_primo_figlio", "sovraffollamento_abitativo", "disocc_femm",
-                    "tasso_divorzi", "spesa_famiglia_pil", "asili_nido_0_2")
+vars_lag_focus <- intersect(
+  c("eta_primo_figlio", "sovraffollamento_abitativo", "disocc_femm",
+    "tasso_divorzi", "spesa_famiglia_pil", "inflazione_affitti"),
+  regressori_sel
+)
 
 df_traj_lag <- df_plot_lag_all %>%
   filter(Variabile %in% vars_lag_focus) %>%
@@ -438,18 +571,18 @@ df_traj_lag <- df_plot_lag_all %>%
 g6_traj <- ggplot(df_traj_lag, aes(x = Lag_Num, y = Stima)) +
   geom_hline(yintercept = 0, linetype = "dashed", color = "grey45", linewidth = 0.65) +
   geom_ribbon(aes(ymin = CI_low, ymax = CI_high), fill = "#2166AC", alpha = 0.22) +
-  geom_line(color = "#08306B", linewidth = 1.1) +
-  geom_point(color = "#B2182B", size = 3.0) +
+  geom_line(color = "#08306B", linewidth = 1.05) +
+  geom_point(color = "#B2182B", size = 2.8) +
   facet_wrap(~ Variabile, scales = "free_y", ncol = 2) +
   scale_x_continuous(breaks = c(0, 1, 2), labels = c("t (0)", "t - 1", "t - 2")) +
   scale_y_continuous(breaks = scales::breaks_pretty(n = 4)) +
   labs(
-    title = "Traiettoria Dinamica degli Effetti al Variare del Ritardo (t, t - 1, t - 2)",
+    title    = "Traiettoria Dinamica degli Effetti al Variare del Ritardo (t, t - 1, t - 2)",
     subtitle = "Evoluzione del coefficiente stimato con banda di confidenza al 95% (SE Arellano)",
-    x = "Ritardo Temporale del Regressore",
-    y = "Coefficiente Stimato"
+    x        = "Ritardo Temporale del Regressore",
+    y        = "Coefficiente Stimato"
   ) +
-  tema_tesi(base_size = 11)
+  tema_tesi(base_size = 10)
 
 print(g6_traj)
 
@@ -461,37 +594,63 @@ df_fit <- data.frame(
   Predetto  = as.numeric(pdata$tfr_tot - residuals(mod_twfe))
 )
 
+r2_complessivo <- cor(df_fit$Osservato, df_fit$Predetto)^2
+r2_within_twfe <- as.numeric(summary(mod_twfe)$r.squared["rsq"])
+cat(sprintf("\n[INFO ADATTAMENTO TWFE] R2 complessivo (inclusi FE Paese+Anno) = %.4f | R2 within (solo %d regressori) = %.4f\n",
+            r2_complessivo, k_reg, r2_within_twfe))
+
 g7_fit <- ggplot(df_fit, aes(x = Predetto, y = Osservato)) +
-  geom_abline(intercept = 0, slope = 1, linetype = "dashed", color = "#B2182B", linewidth = 1.0) +
-  geom_point(alpha = 0.72, color = "#2166AC", size = 2.4) +
+  geom_abline(intercept = 0, slope = 1, linetype = "dashed", color = "#B2182B", linewidth = 0.95) +
+  geom_point(alpha = 0.72, color = "#2166AC", size = 2.2) +
   labs(
-    title = "Bontà di Adattamento del Modello TWFE: TFR Osservato vs Predetto",
-    subtitle = "Inclusi effetti fissi Paese e Anno (N = 406 osservazioni, linea rossa: bisettrice 45°)",
-    x = "TFR Predetto dal Modello TWFE",
-    y = "TFR Osservato"
+    title    = "Adattamento Complessivo del Modello TWFE: TFR Osservato vs Predetto",
+    subtitle = sprintf("Include effetti fissi Paese e Anno (N = %d; R2 tot. = %.3f, R2 within = %.3f)",
+                       nrow(df_fit), r2_complessivo, r2_within_twfe),
+    x        = "TFR Predetto dal Modello TWFE",
+    y        = "TFR Osservato"
   ) +
-  tema_tesi(base_size = 11.5)
+  tema_tesi(base_size = 10.5)
 
 print(g7_fit)
 
 # ==============================================================================
-# 10. ESPORTAZIONE TABELLE (.tex) E GRAFICI (.png A SCALA 1:1 PER A4 VERTICALE)
+# 10. ESPORTAZIONE TABELLE (.tex) E GRAFICI PDF VETTORIALI (A4, 16 cm)
 # ==============================================================================
 
-dir_tab_03 <- file.path("10_images", "tables", "03_Modelli_Panel")
-dir_gfx_03 <- file.path("10_images", "graphics", "03_Modelli_Panel")
-dir.create(dir_tab_03, recursive = TRUE, showWarnings = FALSE)
-dir.create(dir_gfx_03, recursive = TRUE, showWarnings = FALSE)
+escape_latex_vec <- function(x) {
+  x <- as.character(x)
+  out <- gsub("\\", "\001", x, fixed = TRUE)
+  out <- gsub("{", "\\{", out, fixed = TRUE)
+  out <- gsub("}", "\\}", out, fixed = TRUE)
+  out <- gsub("&", "\\&", out, fixed = TRUE)
+  out <- gsub("%", "\\%", out, fixed = TRUE)
+  out <- gsub("$", "\\$", out, fixed = TRUE)
+  out <- gsub("#", "\\#", out, fixed = TRUE)
+  out <- gsub("_", "\\_", out, fixed = TRUE)
+  out <- gsub("~", "\\textasciitilde{}", out, fixed = TRUE)
+  out <- gsub("^", "\\textasciicircum{}", out, fixed = TRUE)
+  out <- gsub("\001", "\\textbackslash{}", out, fixed = TRUE)
+  out
+}
 
-salva_tabella_tex_03 <- function(df, nome_file, caption, label, longtable = FALSE, fit_width = FALSE) {
-  rownames(df) <- NULL
+salva_tabella_tex_03 <- function(df_tab, nome_file, caption, label, longtable = FALSE, fit_width = FALSE) {
+  df_out <- as.data.frame(df_tab, stringsAsFactors = FALSE, check.names = FALSE)
+  rownames(df_out) <- NULL
+  for (j in seq_along(df_out)) {
+    if (is.character(df_out[[j]]) || is.factor(df_out[[j]])) {
+      df_out[[j]] <- escape_latex_vec(df_out[[j]])
+    }
+  }
+  col_names_esc <- escape_latex_vec(names(df_out))
+  
   tab_tex <- as.character(knitr::kable(
-    df,
+    df_out,
     format    = "latex",
     booktabs  = TRUE,
     longtable = longtable,
     row.names = FALSE,
-    escape    = TRUE,
+    col.names = col_names_esc,
+    escape    = FALSE,
     caption   = caption,
     label     = label
   ))
@@ -502,15 +661,27 @@ salva_tabella_tex_03 <- function(df, nome_file, caption, label, longtable = FALS
   writeLines(tab_tex, file.path(dir_tab_03, nome_file))
 }
 
-# --- 10.1 Tabelle LaTeX ---
+salva_pdf_03 <- function(plot_obj, nome_file, width_cm = 16, height_cm = 11) {
+  percorso <- file.path(dir_gfx_03, nome_file)
+  if (isTRUE(capabilities("cairo"))) {
+    ggplot2::ggsave(
+      filename = percorso, plot = plot_obj,
+      device   = grDevices::cairo_pdf,
+      width    = width_cm, height = height_cm, units = "cm",
+      bg       = "white"
+    )
+  } else {
+    ggplot2::ggsave(
+      filename    = percorso, plot = plot_obj,
+      device      = "pdf",
+      useDingbats = FALSE,
+      width       = width_cm, height = height_cm, units = "cm",
+      bg          = "white"
+    )
+  }
+}
 
-f_ind   <- pFtest(mod_fe, mod_pooled)
-f_time  <- pFtest(mod_twfe, mod_fe)
-haus    <- phtest(mod_fe, mod_re)
-bg_test <- pbgtest(mod_twfe)
-cd_fe   <- pcdtest(mod_fe, test = "cd")
-cd_twfe <- pcdtest(mod_twfe, test = "cd")
-bp_test <- bptest(form_panel, data = df, studentize = TRUE)
+# --- 10.1 Tabelle LaTeX ---
 
 tabella_test_diagnostici <- data.frame(
   Test = c(
@@ -545,7 +716,7 @@ tabella_test_diagnostici <- data.frame(
 )
 
 salva_tabella_tex_03(
-  df        = tabella_test_diagnostici,
+  df_tab    = tabella_test_diagnostici,
   nome_file = "tab_test_diagnostici.tex",
   caption   = "Test formali di specificazione panel e diagnostica dei residui",
   label     = "test_diagnostici",
@@ -562,9 +733,9 @@ tabella_vif_tw <- data.frame(
 )
 
 salva_tabella_tex_03(
-  df        = tabella_vif_tw,
+  df_tab    = tabella_vif_tw,
   nome_file = "tab_vif_twoway.tex",
-  caption   = "Variance Inflation Factor (VIF) nella trasformazione Two-Way Within sui 21 regressori validati",
+  caption   = sprintf("Variance Inflation Factor (VIF) nella trasformazione Two-Way Within sui %d regressori validati", k_reg),
   label     = "vif_twoway"
 )
 
@@ -577,9 +748,9 @@ tab_mod_export <- tabella_modelli %>%
   )
 
 salva_tabella_tex_03(
-  df        = tab_mod_export,
+  df_tab    = tab_mod_export,
   nome_file = "tab_confronto_4_modelli.tex",
-  caption   = "Stime dei quattro modelli econometrici panel statici su \\texttt{tfr\\_tot} (errori standard robusti clusterizzati per Paese tra parentesi)",
+  caption   = "Stime dei quattro modelli econometrici panel statici su \\texttt{tfr\\_tot} (errori standard robusti clusterizzati per Paese tra parentesi; \\texttt{reddito\\_mediano\\_pps} in migliaia PPS, \\texttt{densita\\_popolazione} e \\texttt{spesa\\_famiglia\\_pps\\_hab} divise per 100)",
   label     = "confronto_4_modelli",
   fit_width = TRUE
 )
@@ -588,7 +759,7 @@ fit_stats_export <- fit_stats %>%
   rename(`R2 Within/Tot` = R2, `Adj. R2` = Adj_R2, `Oss.` = N_Oss)
 
 salva_tabella_tex_03(
-  df        = fit_stats_export,
+  df_tab    = fit_stats_export,
   nome_file = "tab_fit_4_modelli.tex",
   caption   = "Statistiche di adattamento dei quattro modelli panel statici",
   label     = "fit_4_modelli"
@@ -602,27 +773,15 @@ tab_lag_export <- tabella_lag %>%
   )
 
 salva_tabella_tex_03(
-  df        = tab_lag_export,
+  df_tab    = tab_lag_export,
   nome_file = "tab_confronto_lag.tex",
-  caption   = "Stime TWFE con specificazione contemporanea ($t$) e ritardata ($t-1$ e $t-2$) su \\texttt{tfr\\_tot}",
+  caption   = "Stime TWFE con specificazione contemporanea ($t$) e ritardata ($t-1$ e $t-2$) su \\texttt{tfr\\_tot} (SE robusti Arellano; stesse scale di Tabella~\\ref{tab:confronto_4_modelli})",
   label     = "confronto_lag",
   fit_width = TRUE
 )
 
-fit_lag <- data.frame(
-  Specificazione = c("TWFE Contemporaneo (t)", "TWFE Ritardato (t-1)", "TWFE Ritardato (t-2)"),
-  `R2 Within`    = round(c(summary(mod_twfe)$r.squared["rsq"],
-                           summary(mod_twfe_lag1)$r.squared["rsq"],
-                           summary(mod_twfe_lag2)$r.squared["rsq"]), 4),
-  `Adj. R2`      = round(c(summary(mod_twfe)$r.squared["adjrsq"],
-                           summary(mod_twfe_lag1)$r.squared["adjrsq"],
-                           summary(mod_twfe_lag2)$r.squared["adjrsq"]), 4),
-  Osservazioni   = c(nobs(mod_twfe), nobs(mod_twfe_lag1), nobs(mod_twfe_lag2)),
-  check.names    = FALSE
-)
-
 salva_tabella_tex_03(
-  df        = fit_lag,
+  df_tab    = fit_lag,
   nome_file = "tab_fit_lag.tex",
   caption   = "Statistiche di adattamento del modello TWFE al variare del ritardo temporale",
   label     = "fit_lag"
@@ -630,50 +789,57 @@ salva_tabella_tex_03(
 
 tab_ord_export <- tabella_ordini %>%
   rename(
-    `TFR Totale`         = TFR_Totale,
-    `Primo Figlio`       = TFR_Primo_Figlio,
-    `Secondo Figlio`     = TFR_Secondo_Figlio
+    `TFR Totale`           = TFR_Totale,
+    `Primo Figlio`         = TFR_Primo_Figlio,
+    `Secondo Figlio`       = TFR_Secondo_Figlio,
+    `Diff. (tfr_1 - tfr_2)` = Diff_1_vs_2
   )
 
 salva_tabella_tex_03(
-  df        = tab_ord_export,
+  df_tab    = tab_ord_export,
   nome_file = "tab_confronto_ordini.tex",
-  caption   = "Stime TWFE disaggregate per ordine di nascita: fecondità totale (\\texttt{tfr\\_tot}), primo figlio (\\texttt{tfr\\_1}) e secondo figlio (\\texttt{tfr\\_2})",
+  caption   = "Stime TWFE disaggregate per ordine di nascita (\\texttt{tfr\\_tot}, \\texttt{tfr\\_1}, \\texttt{tfr\\_2}) e test formale di uguaglianza dei coefficienti ($H_0: \\beta^{(1)} = \\beta^{(2)}$ tramite regressione TWFE su \\texttt{tfr\\_1 - tfr\\_2}, $N = 400$)",
   label     = "confronto_ordini",
   fit_width = TRUE
 )
 
-fit_ordini <- data.frame(
-  `Variabile Dipendente` = c("tfr_tot (Totale)", "tfr_1 (Primo figlio)", "tfr_2 (Secondo figlio)"),
-  `R2 Within`            = round(c(summary(mod_twfe)$r.squared["rsq"],
-                                   summary(mod_twfe_1)$r.squared["rsq"],
-                                   summary(mod_twfe_2)$r.squared["rsq"]), 4),
-  `Adj. R2`              = round(c(summary(mod_twfe)$r.squared["adjrsq"],
-                                   summary(mod_twfe_1)$r.squared["adjrsq"],
-                                   summary(mod_twfe_2)$r.squared["adjrsq"]), 4),
-  Osservazioni           = c(nobs(mod_twfe), nobs(mod_twfe_1), nobs(mod_twfe_2)),
-  check.names            = FALSE
-)
-
 salva_tabella_tex_03(
-  df        = fit_ordini,
+  df_tab    = fit_ordini,
   nome_file = "tab_fit_ordini.tex",
   caption   = "Statistiche di adattamento delle stime TWFE per ordine di nascita",
   label     = "fit_ordini"
 )
 
-# --- 10.2 Grafici PNG (300 dpi, larghezza calibrata 1:1 su A4 verticale) ---
+tab_bh_export <- tabella_bh %>%
+  rename(
+    `Stima TWFE`       = Stima_TWFE,
+    `SE Arellano`      = SE_Arellano,
+    `p grezzo`         = p_grezzo,
+    `p BH (modello)`   = p_BH_modello,
+    `p BH (Cap. 2)`    = p_BH_capitolo
+  )
 
-ggsave(file.path(dir_gfx_03, "ef_anni_twfe.png"),             plot = g1_ef_anni,  width = 7.2, height = 4.3, dpi = 300, bg = "white")
-ggsave(file.path(dir_gfx_03, "confronto_ordini_ci.png"),      plot = g2_ordini,   width = 7.2, height = 4.8, dpi = 300, bg = "white")
-ggsave(file.path(dir_gfx_03, "confronto_4_modelli_ci.png"),   plot = g3_4mod,     width = 7.2, height = 5.0, dpi = 300, bg = "white")
-ggsave(file.path(dir_gfx_03, "ef_paesi_twfe.png"),            plot = g4_ef_paesi, width = 6.8, height = 7.3, dpi = 300, bg = "white")
-ggsave(file.path(dir_gfx_03, "confronto_dinamico_21_lag.png"),plot = g5_lag_all,  width = 7.2, height = 10.5,dpi = 300, bg = "white")
-ggsave(file.path(dir_gfx_03, "traiettoria_dinamica_focus.png"),plot = g6_traj,    width = 7.2, height = 6.6, dpi = 300, bg = "white")
-ggsave(file.path(dir_gfx_03, "osservati_vs_predetti_twfe.png"),plot = g7_fit,     width = 6.6, height = 5.2, dpi = 300, bg = "white")
+salva_tabella_tex_03(
+  df_tab    = tab_bh_export,
+  nome_file = "tab_robustezza_bh.tex",
+  caption   = sprintf("Verifica di robustezza ai test multipli (Benjamini-Hochberg) sulle stime TWFE statiche: correzione sui %d regressori del modello e su tutti i %d coefficienti TWFE stimati nel Capitolo 2",
+                      k_reg, length(p_all_twfe)),
+  label     = "robustezza_bh",
+  fit_width = TRUE
+)
+
+# --- 10.2 Grafici PDF vettoriali (16 cm di larghezza per pagina A4) ---
+
+salva_pdf_03(g1_ef_anni,  "ef_anni_twfe.pdf",                                      width_cm = 16, height_cm = 9.5)
+salva_pdf_03(g2_ordini,   "confronto_ordini_ci.pdf",                               width_cm = 16, height_cm = 11.0)
+salva_pdf_03(g3_4mod,     "confronto_4_modelli_ci.pdf",                            width_cm = 16, height_cm = 11.5)
+salva_pdf_03(g4_ef_paesi, "ef_paesi_twfe.pdf",                                     width_cm = 16, height_cm = 16.5)
+salva_pdf_03(g5_lag_all,  sprintf("confronto_dinamico_%d_lag.pdf", k_reg),         width_cm = 16, height_cm = 22.0)
+salva_pdf_03(g6_traj,     "traiettoria_dinamica_focus.pdf",                        width_cm = 16, height_cm = 14.5)
+salva_pdf_03(g7_fit,      "osservati_vs_predetti_twfe.pdf",                        width_cm = 16, height_cm = 11.5)
 
 cat("\n==============================================================================\n")
-cat("ESPORTAZIONE COMPLETATA (SCALA A4 VERTICALE 300 DPI):\n")
-cat(" - 8 tabelle .tex salvate in:", normalizePath(dir_tab_03), "\n")
-cat(" - 7 grafici .png salvati in:", normalizePath(dir_gfx_03), "\n")
+cat("ESPORTAZIONE COMPLETATA (TABELLE .tex E GRAFICI PDF VETTORIALI 16 cm):\n")
+cat(" - 9 tabelle .tex salvate in:", normalizePath(dir_tab_03, mustWork = FALSE), "\n")
+cat(" - 7 grafici .pdf salvati in:", normalizePath(dir_gfx_03, mustWork = FALSE), "\n")
 cat("==============================================================================\n")

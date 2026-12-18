@@ -1,0 +1,25 @@
+"codice_eurostat","doi","data_estrazione","righe_raw","colonne","ha_flag"
+"demo_find","https://doi.org/10.2908/demo_find","2026-12-17 16:29:19 CET",17936,"freq, indic_de, geo, flags, TIME_PERIOD, values",TRUE
+"demo_pjanind","https://doi.org/10.2908/demo_pjanind","2026-12-17 16:29:20 CET",121892,"freq, indic_de, geo, flags, TIME_PERIOD, values",TRUE
+"demo_gind","https://doi.org/10.2908/demo_gind","2026-12-17 16:29:21 CET",64775,"freq, indic_de, geo, flags, TIME_PERIOD, values",TRUE
+"demo_r_d3dens","https://doi.org/10.2908/demo_r_d3dens","2026-12-17 16:29:22 CET",57130,"freq, unit, geo, flags, TIME_PERIOD, values",TRUE
+"ilc_di12","https://doi.org/10.2908/ilc_di12","2026-12-17 16:29:23 CET",1580,"freq, age, statinfo, geo, flags, TIME_PERIOD, values",TRUE
+"ilc_di03","https://doi.org/10.2908/ilc_di03","2026-12-17 16:29:25 CET",334308,"freq, age, sex, statinfo, unit, geo, flags, TIME_PERIOD, values",TRUE
+"ilc_lvho07a","https://doi.org/10.2908/ilc_lvho07a","2026-12-17 16:29:26 CET",127035,"freq, unit, rskpovth, age, sex, geo, flags, TIME_PERIOD, values",TRUE
+"ilc_lvho02","https://doi.org/10.2908/ilc_lvho02","2026-12-17 16:29:28 CET",286671,"freq, rskpovth, hhcomp, tenure, unit, geo, flags, TIME_PERIOD, values",TRUE
+"ilc_lvho05a","https://doi.org/10.2908/ilc_lvho05a","2026-12-17 16:29:29 CET",120933,"freq, unit, rskpovth, age, sex, geo, flags, TIME_PERIOD, values",TRUE
+"prc_hicp_aind","https://doi.org/10.2908/prc_hicp_aind","2026-12-17 16:29:32 CET",606042,"freq, unit, coicop, geo, flags, TIME_PERIOD, values",TRUE
+"une_rt_a","https://doi.org/10.2908/une_rt_a","2026-12-17 16:29:33 CET",39153,"freq, age, unit, sex, geo, flags, TIME_PERIOD, values",TRUE
+"lfsa_ergan","https://doi.org/10.2908/lfsa_ergan","2026-12-17 16:29:35 CET",690860,"freq, unit, sex, age, citizen, geo, flags, TIME_PERIOD, values",TRUE
+"lfsa_etpgan","https://doi.org/10.2908/lfsa_etpgan","2026-12-17 16:29:37 CET",160090,"freq, unit, sex, age, citizen, geo, flags, TIME_PERIOD, values",TRUE
+"earn_gr_gpgr2","https://doi.org/10.2908/earn_gr_gpgr2","2026-12-17 16:29:38 CET",10389,"freq, unit, nace_r2, geo, flags, TIME_PERIOD, values",TRUE
+"htec_emp_nat2","https://doi.org/10.2908/htec_emp_nat2","2026-12-17 16:29:39 CET",124242,"freq, sex, nace_r2, unit, geo, flags, TIME_PERIOD, values",TRUE
+"edat_lfse_03","https://doi.org/10.2908/edat_lfse_03","2026-12-17 16:29:41 CET",387155,"freq, sex, age, unit, isced11, geo, flags, TIME_PERIOD, values",TRUE
+"gov_10a_exp","https://doi.org/10.2908/gov_10a_exp","2026-12-17 16:30:30 CET",35151702,"freq, unit, sector, cofog99, na_item, geo, flags, TIME_PERIOD, values",TRUE
+"ilc_caindformal","https://doi.org/10.2908/ilc_caindformal","2026-12-17 16:30:56 CET",6579,"freq, age, duration, unit, geo, flags, TIME_PERIOD, values",TRUE
+"demo_ndivind","https://doi.org/10.2908/demo_ndivind","2026-12-17 16:30:57 CET",7471,"freq, indic_de, geo, flags, TIME_PERIOD, values",TRUE
+"spr_exp_ffa","https://doi.org/10.2908/spr_exp_ffa","2026-12-17 16:30:59 CET",559140,"freq, spscheme, spdep, spdepm, unit, geo, flags, TIME_PERIOD, values",TRUE
+"ilc_mdsd11","https://doi.org/10.2908/ilc_mdsd11","2026-12-17 16:31:00 CET",91387,"freq, age, sex, unit, geo, flags, TIME_PERIOD, values",TRUE
+"demo_pjangroup","https://doi.org/10.2908/demo_pjangroup","2026-12-17 16:33:47 CET",167140,"freq, unit, sex, age, geo, flags, TIME_PERIOD, values",TRUE
+"prc_hpi_a","https://doi.org/10.2908/prc_hpi_a","2026-12-17 16:31:01 CET",6114,"freq, purchase, unit, geo, flags, TIME_PERIOD, values",TRUE
+"spr_exp_func","https://doi.org/10.2908/spr_exp_func","2026-12-17 16:31:02 CET",168680,"freq, spdeps, spfunc, unit, geo, flags, TIME_PERIOD, values",TRUE

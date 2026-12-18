@@ -1,0 +1,16 @@
+\begin{table}
+
+\caption{\label{tab:mlp_profondita}Sensibilità della Rete Neurale (MLP) all'aumento degli strati nascosti sul set completo (23 regressori; $n_{\text{train}} = 324$, $n_{\text{test}} = 82$)}
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tabular}[t]{lrrrrrrr}
+\toprule
+Modello / Architettura & Param. & Epoca Best & RMSE Train & $R^2$ Train & RMSE Test & MAE Test & $R^2$ Test\\
+\midrule
+MLP 3 strati nascosti (32-16-8) & 1441 & 268 & 0.0715 & 0.8558 & 0.0908 & 0.0682 & 0.7888\\
+MLP 5 strati nascosti (64-32-16-8-4) & 4321 & 391 & 0.0815 & 0.8125 & 0.1027 & 0.0807 & 0.7295\\
+Random Forest (benchmark, 500 alberi) & - & - & 0.0771 & 0.8324 & 0.0872 & 0.0613 & 0.8050\\
+\bottomrule
+\end{tabular}%
+}
+\end{table}

@@ -1,37 +1,36 @@
-\begin{table}
 
-\caption{\label{tab:correlazioni_4_metriche}Confronto delle quattro metriche di associazione lineare, per ranghi e relazionale verso \texttt{tfr\_tot}}
-\centering
-\begin{tabular}[t]{lrrrr}
+\begin{longtable}[t]{lrrrrr}
+\caption{\label{tab:correlazioni_4_metriche}Confronto delle metriche di associazione lineare, per ranghi e di dipendenza generale ($\text{dCor}^*$, corretta per bias) verso \texttt{tfr\_tot}. Scarto NL $= \text{dCor}^* - |\text{Pearson W}|$ (uso descrittivo su dati panel)}\\
 \toprule
-Variabile & Pearson W & Pearson B & Spearman W & GRG W\\
+Variabile & Pearson W & Pearson B & Spearman W & dCor* W & Scarto NL\\
 \midrule
-eta\_primo\_figlio & -0.395 & -0.220 & -0.333 & 0.718\\
-quota\_affitto & -0.367 & 0.261 & -0.279 & 0.765\\
-reddito\_mediano\_pps & -0.319 & 0.143 & -0.234 & 0.696\\
-asili\_nido\_0\_2 & -0.309 & 0.286 & -0.260 & 0.698\\
-gender\_pay\_gap & 0.270 & 0.146 & 0.247 & 0.740\\
+eta\_primo\_figlio & -0.396 & -0.221 & -0.333 & 0.335 & -0.061\\
+asili\_nido\_0\_2 & -0.310 & 0.286 & -0.260 & 0.252 & -0.058\\
+reddito\_mediano\_pps & -0.303 & 0.165 & -0.219 & 0.253 & -0.050\\
+gender\_pay\_gap & 0.271 & 0.147 & 0.249 & 0.252 & -0.019\\
+densita\_popolazione & -0.269 & -0.302 & -0.351 & 0.298 & 0.028\\
 \addlinespace
-occupati\_hightech\_pct & -0.270 & 0.381 & -0.168 & 0.654\\
-densita\_popolazione & -0.269 & -0.302 & -0.351 & 0.726\\
-sovraffollamento\_abitativo & -0.259 & -0.094 & -0.384 & 0.684\\
-inflazione\_hicp & -0.245 & 0.028 & -0.152 & 0.591\\
-istruzione\_terz\_f & -0.234 & 0.202 & -0.230 & 0.705\\
+sovraffollamento\_abitativo & -0.268 & -0.085 & -0.400 & 0.342 & 0.073\\
+occupati\_hightech\_pct & -0.266 & 0.383 & -0.165 & 0.241 & -0.025\\
+nati\_fuori\_matrimonio & -0.246 & 0.566 & -0.236 & 0.213 & -0.033\\
+inflazione\_hicp & -0.245 & 0.028 & -0.152 & 0.278 & 0.033\\
+istruzione\_terz\_f & -0.234 & 0.202 & -0.230 & 0.222 & -0.011\\
 \addlinespace
-indice\_dipendenza\_anziani & -0.196 & 0.006 & -0.162 & 0.740\\
-saldo\_migratorio\_tasso & -0.189 & -0.203 & -0.109 & 0.724\\
-housing\_overburden & -0.166 & -0.011 & -0.188 & 0.728\\
-spesa\_famiglia\_pil & 0.153 & 0.473 & 0.108 & 0.715\\
-contratti\_termine\_giovani & -0.149 & -0.128 & -0.198 & 0.662\\
+spesa\_famiglia\_pps\_hab & -0.208 & 0.248 & -0.175 & 0.232 & 0.024\\
+indice\_dipendenza\_anziani & -0.196 & 0.006 & -0.162 & 0.195 & -0.002\\
+quota\_affitto & -0.193 & 0.129 & -0.154 & 0.132 & -0.061\\
+saldo\_migratorio\_tasso & -0.189 & -0.203 & -0.109 & 0.164 & -0.025\\
+housing\_overburden & -0.154 & -0.038 & -0.158 & 0.145 & -0.009\\
 \addlinespace
-occupazione\_femm\_25\_49 & -0.137 & 0.371 & -0.073 & 0.760\\
-gini & -0.098 & -0.250 & -0.138 & 0.729\\
-disocc\_femm & -0.069 & -0.396 & -0.087 & 0.695\\
-spesa\_famiglia\_pps\_hab & -0.051 & 0.317 & -0.030 & 0.624\\
-inflazione\_affitti & -0.047 & 0.136 & 0.063 & 0.734\\
+contratti\_termine\_giovani & -0.153 & -0.129 & -0.203 & 0.208 & 0.055\\
+spesa\_famiglia\_pil & 0.153 & 0.473 & 0.108 & 0.130 & -0.024\\
+occupazione\_femm\_25\_49 & -0.137 & 0.371 & -0.073 & 0.146 & 0.009\\
+gini & -0.098 & -0.250 & -0.138 & 0.125 & 0.027\\
+quota\_donne\_15\_49 & 0.094 & -0.173 & 0.083 & 0.099 & 0.005\\
 \addlinespace
-disocc\_giovanile & -0.047 & -0.300 & -0.061 & 0.701\\
-tasso\_divorzi & 0.044 & 0.137 & 0.038 & 0.748\\
+disocc\_femm & -0.066 & -0.394 & -0.085 & 0.135 & 0.068\\
+disocc\_giovanile & -0.048 & -0.301 & -0.063 & 0.110 & 0.062\\
+inflazione\_affitti & -0.047 & 0.136 & 0.063 & 0.100 & 0.053\\
+tasso\_divorzi & 0.029 & 0.144 & 0.030 & 0.113 & 0.083\\
 \bottomrule
-\end{tabular}
-\end{table}
+\end{longtable}

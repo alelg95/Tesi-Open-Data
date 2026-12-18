@@ -1,17 +1,17 @@
 "Set_Variabili","N_Feature","Modello","RMSE_Train","R2_Train","RMSE_Test","MAE_Test","R2_Test"
-"1. Tutte (21 var.)",21,"1. Regressione Lineare (OLS)",0.1151,0.6266,0.1333,0.1068,0.5445
-"1. Tutte (21 var.)",21,"2. Ridge Regression (L2)",0.1166,0.6165,0.1364,0.1068,0.5231
-"1. Tutte (21 var.)",21,"3. Random Forest",0.0804,0.8175,0.0794,0.058,0.8382
-"1. Tutte (21 var.)",21,"4. Deep Learning (MLP)",0.0794,0.8221,0.1035,0.0817,0.7254
-"2. PLS-VIP > 1",9,"1. Regressione Lineare (OLS)",0.1423,0.4289,0.1602,0.1281,0.3416
-"2. PLS-VIP > 1",9,"2. Ridge Regression (L2)",0.1425,0.4274,0.1606,0.1282,0.3381
-"2. PLS-VIP > 1",9,"3. Random Forest",0.087,0.7866,0.0944,0.0711,0.7717
-"2. PLS-VIP > 1",9,"4. Deep Learning (MLP)",0.1149,0.6279,0.136,0.1073,0.5257
-"3. Lasso (1-SE)",16,"1. Regressione Lineare (OLS)",0.1153,0.6251,0.1338,0.1069,0.5408
-"3. Lasso (1-SE)",16,"2. Ridge Regression (L2)",0.1167,0.6158,0.1363,0.1072,0.5238
-"3. Lasso (1-SE)",16,"3. Random Forest",0.0806,0.817,0.0807,0.0586,0.8328
-"3. Lasso (1-SE)",16,"4. Deep Learning (MLP)",0.0851,0.7959,0.1071,0.0847,0.7057
-"4. Econometria (TWFE)",4,"1. Regressione Lineare (OLS)",0.1664,0.2191,0.1775,0.1431,0.1923
-"4. Econometria (TWFE)",4,"2. Ridge Regression (L2)",0.1664,0.2188,0.1778,0.1433,0.1895
-"4. Econometria (TWFE)",4,"3. Random Forest",0.0983,0.7276,0.1073,0.0824,0.7048
-"4. Econometria (TWFE)",4,"4. Deep Learning (MLP)",0.1451,0.4064,0.1522,0.1255,0.4058
+"1. Tutte (23 var.)",23,"1. Regressione Lineare (OLS)",0.1192,0.5993,0.1308,0.1027,0.561
+"1. Tutte (23 var.)",23,"2. Ridge Regression (L2)",0.1212,0.5856,0.1349,0.1053,0.5332
+"1. Tutte (23 var.)",23,"3. Random Forest",0.0771,0.8324,0.0872,0.0613,0.805
+"1. Tutte (23 var.)",23,"4. Rete Neurale (MLP)",0.0715,0.8558,0.0908,0.0682,0.7888
+"2. PLS-VIP > 1",10,"1. Regressione Lineare (OLS)",0.1415,0.435,0.1546,0.1257,0.3867
+"2. PLS-VIP > 1",10,"2. Ridge Regression (L2)",0.1418,0.4329,0.1555,0.1259,0.3801
+"2. PLS-VIP > 1",10,"3. Random Forest",0.0849,0.7967,0.0933,0.0685,0.7766
+"2. PLS-VIP > 1",10,"4. Rete Neurale (MLP)",0.1389,0.4558,0.1513,0.1216,0.4131
+"3. Lasso (1-SE)",17,"1. Regressione Lineare (OLS)",0.12,0.594,0.1343,0.1044,0.5371
+"3. Lasso (1-SE)",17,"2. Ridge Regression (L2)",0.1221,0.5796,0.1375,0.1065,0.515
+"3. Lasso (1-SE)",17,"3. Random Forest",0.0789,0.8243,0.0904,0.0629,0.7905
+"3. Lasso (1-SE)",17,"4. Rete Neurale (MLP)",0.0797,0.8209,0.1102,0.0871,0.6888
+"4. Econometria (TWFE)",4,"1. Regressione Lineare (OLS)",0.1846,0.0385,0.1964,0.1563,0.011
+"4. Econometria (TWFE)",4,"2. Ridge Regression (L2)",0.1851,0.0337,0.1964,0.1572,0.0102
+"4. Econometria (TWFE)",4,"3. Random Forest",0.1384,0.4594,0.1356,0.1063,0.5283
+"4. Econometria (TWFE)",4,"4. Rete Neurale (MLP)",0.1604,0.2741,0.1796,0.1428,0.1725
