@@ -624,7 +624,11 @@ g_vip <- ggplot(df_vip, aes(x = VIP, y = Variabile, fill = Selezionata)) +
     fill     = "Esito selezione"
   ) +
   theme_minimal(base_size = 9.5) +
-  theme(legend.position = "bottom")
+  theme(
+    legend.position     = "bottom",
+    plot.title.position = "plot",
+    plot.title          = element_text(face = "bold", size = 10.5)
+  )
 
 print(g_vip)
 salva_pdf_04(g_vip, "pls_vip_scores.pdf", width_cm = 16, height_cm = 11.5)
@@ -654,7 +658,11 @@ grafico_ml <- ggplot(tabella_finale, aes(x = Set_Variabili, y = RMSE_Test, fill 
     fill  = "Algoritmo"
   ) +
   theme_minimal(base_size = 9.5) +
-  theme(legend.position = "bottom") +
+  theme(
+    legend.position     = "bottom",
+    plot.title.position = "plot",
+    plot.title          = element_text(face = "bold", size = 10.5)
+  ) +
   guides(fill = guide_legend(nrow = 2, byrow = TRUE))
 
 print(grafico_ml)
@@ -664,7 +672,13 @@ salva_pdf_04(grafico_ml, "confronto_modelli_ml_tfr.pdf", width_cm = 16, height_c
 grafico_residui <- ggplot(df_residui_16, aes(x = Predetto, y = Residuo, color = Modello)) +
   geom_hline(yintercept = 0, linetype = "dashed", color = "grey35", linewidth = 0.65) +
   geom_point(alpha = 0.72, size = 1.6, show.legend = FALSE) +
-  facet_grid(Set_Variabili ~ Modello) +
+  facet_grid(
+    Set_Variabili ~ Modello,
+    labeller = labeller(
+      Modello       = label_wrap_gen(width = 18),
+      Set_Variabili = label_wrap_gen(width = 14)
+    )
+  ) +
   scale_color_manual(values = c(
     "1. Regressione Lineare (OLS)" = "#737373",
     "2. Ridge Regression (L2)"     = "#252525",
@@ -678,13 +692,15 @@ grafico_residui <- ggplot(df_residui_16, aes(x = Predetto, y = Residuo, color = 
   ) +
   theme_minimal(base_size = 9.0) +
   theme(
-    strip.text.x = element_text(size = 7.5, face = "bold"),
-    strip.text.y = element_text(size = 7.5, face = "bold"),
-    panel.border = element_rect(color = "grey85", fill = NA, linewidth = 0.5)
+    plot.title.position = "plot",
+    plot.title          = element_text(face = "bold", size = 10.5),
+    strip.text.x        = element_text(size = 7.2, face = "bold"),
+    strip.text.y        = element_text(size = 7.0, face = "bold"),
+    panel.border        = element_rect(color = "grey85", fill = NA, linewidth = 0.5)
   )
 
 print(grafico_residui)
-salva_pdf_04(grafico_residui, "residui_16_modelli_tfr.pdf", width_cm = 16, height_cm = 13.0)
+salva_pdf_04(grafico_residui, "residui_16_modelli_tfr.pdf", width_cm = 16, height_cm = 13.5)
 
 # --- GRAFICO 4: Osservato vs Predetto sul Test Set (valori R2 calcolati dinamicamente) ---
 r2_ols_full <- tabella_finale %>%
@@ -694,8 +710,8 @@ r2_rf_full <- tabella_finale %>%
   filter(Set_Variabili == lbl_set_full, Modello == "3. Random Forest") %>%
   pull(R2_Test)
 
-lbl_ols_pan <- sprintf("OLS — Tutte le %d variabili (R2 Test = %.4f)", k_reg, r2_ols_full[1])
-lbl_rf_pan  <- sprintf("Random Forest — Tutte le %d variabili (R2 Test = %.4f)", k_reg, r2_rf_full[1])
+lbl_ols_pan <- sprintf("OLS (Tutte le %d variabili)\nR2 Test = %.4f", k_reg, r2_ols_full[1])
+lbl_rf_pan  <- sprintf("Random Forest (Tutte le %d variabili)\nR2 Test = %.4f", k_reg, r2_rf_full[1])
 
 df_scatter_ml <- df_residui_16 %>%
   filter(
@@ -724,12 +740,14 @@ g_scatter_ml <- ggplot(df_scatter_ml, aes(x = Predetto, y = Osservato, color = M
   ) +
   theme_minimal(base_size = 9.5) +
   theme(
-    strip.text   = element_text(face = "bold", size = 8.5),
-    panel.border = element_rect(color = "grey85", fill = NA, linewidth = 0.5)
+    plot.title.position = "plot",
+    plot.title          = element_text(face = "bold", size = 10.5),
+    strip.text          = element_text(face = "bold", size = 8.5),
+    panel.border        = element_rect(color = "grey85", fill = NA, linewidth = 0.5)
   )
 
 print(g_scatter_ml)
-salva_pdf_04(g_scatter_ml, "osservati_vs_predetti_ml.pdf", width_cm = 16, height_cm = 8.2)
+salva_pdf_04(g_scatter_ml, "osservati_vs_predetti_ml.pdf", width_cm = 16, height_cm = 8.6)
 
 # --- GRAFICO 5: Permutation Variable Importance del Random Forest (set completo) ---
 df_tr_full <- as.data.frame(X_train_std)
@@ -760,7 +778,12 @@ g_imp_rf <- ggplot(df_imp_rf, aes(x = Importanza, y = Variabile)) +
     x        = "Permutation Importance (Incremento MSE OOB)",
     y        = NULL
   ) +
-  theme_minimal(base_size = 9.5)
+  theme_minimal(base_size = 9.5) +
+  theme(
+    plot.title.position = "plot",
+    plot.title          = element_text(face = "bold", size = 10.5),
+    plot.subtitle       = element_text(size = 8.5, color = "grey30")
+  )
 
 print(g_imp_rf)
 salva_pdf_04(g_imp_rf, "rf_variable_importance.pdf", width_cm = 16, height_cm = 11.5)
