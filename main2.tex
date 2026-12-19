@@ -17,7 +17,9 @@
 \usepackage{enumitem}
 \usepackage{microtype}
 \usepackage[section]{placeins}
+\usepackage{flafter}
 \usepackage{hyperref}
+\setlength{\emergencystretch}{3em}
 
 % Profondità dell'indice: livello 0 (chapter) e livello 1 (section)
 \setcounter{tocdepth}{1}
@@ -115,7 +117,7 @@ L'ipotesi di lavoro è che le stime panel risultino coerenti con i segni attesi 
 La tesi è articolata in quattro capitoli e nelle conclusioni:
 \begin{itemize}[label={--}, leftmargin=*]
     \item \textbf{Capitolo 1 (Costruzione del Dataset e Analisi Esplorativa):} presenta il perimetro \textit{open data} delle fonti Eurostat (date di estrazione, licenze di riuso, metadati e \textit{flag} di qualità), la selezione e pulizia delle variabili, la gestione dei valori mancanti, le statistiche descrittive, le correlazioni (\textit{within} e \textit{between}), l'Analisi delle Componenti Principali (PCA) e il controllo della multicollinearità tramite \textit{Variance Inflation Factor} (VIF).
-    \item \textbf{Capitolo 2 (Analisi Econometrica Panel):} confronta i principali stimatori panel fino al modello a effetti fissi bidirezionali (\textit{Two-Way Fixed Effects}, TWFE), esamina le specificazioni ritardate ($t-1$ e $t-2$), confronta i risultati per ordine di nascita (primo e secondo figlio) e verifica la tenuta statistica tenendo conto dell'elevato numero di test effettuati.
+    \item \textbf{Capitolo 2 (Analisi Econometrica Panel):} confronta i principali stimatori panel fino al modello a effetti fissi bidirezionali (\textit{Two-Way Fixed Effects}, TWFE), esamina le specificazioni ritardate ($t-1$ e $t-2$), confronta i risultati per ordine di nascita (primo e secondo figlio), verifica la tenuta statistica rispetto all'elevato numero di test effettuati e include un controllo di robustezza sui 28 Paesi con dati disponibili per i prezzi delle abitazioni.
     \item \textbf{Capitolo 3 (Modelli Predittivi e Machine Learning):} confronta OLS, Ridge Regression, Random Forest e Rete Neurale MLP su quattro insiemi di variabili, valuta la sensibilità della rete neurale al numero di strati e discute i limiti della validazione quando le osservazioni provengono dagli stessi Paesi in anni vicini.
     \item \textbf{Capitolo 4 (Pubblicazione del lavoro e dashboard interattiva):} documenta la condivisione del codice e dei file di analisi su GitHub e presenta la dashboard interattiva realizzata in Shiny su \texttt{shinyapps.io} (\url{https://alelg.shinyapps.io/Denatalita_alg/}), includendo le schermate principali e una guida prudente alla lettura del simulatore \textit{what-if}.
     \item \textbf{Conclusioni:} sintetizza i risultati empirici principali, discute le indicazioni per le politiche familiari come ipotesi da verificare su microdati e riepiloga i limiti metodologici dello studio e i possibili sviluppi futuri.
@@ -145,7 +147,7 @@ Dal punto di vista del paradigma \textit{Open Data}, i dati Eurostat sono pubbli
 
 L'acquisizione è stata eseguita in ambiente R tramite il pacchetto \texttt{eurostat} (\texttt{get\_eurostat()}), interrogando direttamente i flussi ufficiali SDMX attraverso il codice univoco di ciascuna tabella, i relativi filtri dimensionali e il parametro \texttt{keepFlags = TRUE} per conservare i \textit{flag} ufficiali di qualità. Poiché le banche dati Eurostat sono soggette a revisioni periodiche — che possono modificare retroattivamente stime provvisorie o serie storiche — la sola automazione dello script non è sufficiente a garantire nel tempo risultati identici a quelli qui riportati. Per consentire la verifica e il riuso dei passaggi svolti, i 24 flussi scaricati (21 tabelle effettivamente confluite nel dataset definitivo più 3 tabelle di controllo/verifica) sono stati congelati in locale come snapshot \texttt{.rds} con data di estrazione, codice DOI permanente (\texttt{10.2908/<codice>}) e riepilogo in un file \texttt{manifest\_estrazione.csv}; gli snapshot utilizzati in questa tesi sono stati estratti in data \input{03_outputs/tables/01_DataDownload/data_estrazione.tex}.
 
-In fase di estrazione è stato inoltre implementato un controllo automatico anti-silenzioso su ogni tabella (assenza di colonne mancanti nei filtri SDMX, assenza di serie vuote e assenza di chiavi duplicate Paese-anno), insieme a un controllo incrociato sulla spesa familiare pro capite in PPS tra \texttt{spr\_exp\_ffa} e \texttt{spr\_exp\_func} (scarto massimo pari a $0$ su tutte le 406 osservazioni).
+In fase di estrazione è stato inoltre implementato un controllo automatico di integrità su ogni tabella (assenza di colonne mancanti nei filtri SDMX, assenza di serie vuote e assenza di chiavi duplicate Paese-anno), insieme a un controllo incrociato sulla spesa familiare pro capite in PPS tra \texttt{spr\_exp\_ffa} e \texttt{spr\_exp\_func} (scarto massimo pari a $0$ su tutte le 406 osservazioni).
 
 Particolare attenzione è stata dedicata ai \textit{flag} di qualità associati alle singole osservazioni Paese-anno nella struttura SDMX Eurostat: rotture di serie temporali (\texttt{b}), dati provvisori (\texttt{p}), stime (\texttt{e}), definizioni nazionali parzialmente difformi (\texttt{d}) e bassa affidabilità campionaria (\texttt{u}), oltre alle relative combinazioni. La Tabella~\ref{tab:flag_qualita} riassume la distribuzione dei \textit{flag} per tutte le 27 serie estratte e mantenute nel panel definitivo (su $10{.}862$ osservazioni complessivamente rilevate, $724$ presentano almeno un \textit{flag}, pari al $6{,}67\%$). La maggior parte delle segnalazioni riguarda rotture metodologiche (\texttt{b}) concentrate nelle indagini sulle forze di lavoro — in particolare \texttt{istruzione\_terz\_f} ($21{,}43\%$, con 85 casi \texttt{b} e 2 casi \texttt{u}), \texttt{occupazione\_femm\_25\_49} e \texttt{occupati\_hightech\_pct} ($14{,}53\%$) e \texttt{contratti\_termine\_giovani} ($13{,}79\%$) — e dati provvisori (\texttt{p}) in \texttt{gender\_pay\_gap} ($11{,}93\%$, di cui 28 \texttt{p}) e nelle serie di finanza pubblica sugli ultimi anni. Le osservazioni contrassegnate da \textit{flag} non sono state eliminate per preservare la struttura bilanciata del panel, ma vengono documentate in modo trasparente quale limite informativo da tenere presente nell'interpretazione delle stime.
 
@@ -401,6 +403,395 @@ Lo screening mette in evidenza due risultati operativi:
 \end{enumerate}
 
 Si segnala infine, sul piano metodologico, che lo screening VIF qui descritto — basato su un'unica esclusione strutturale guidata dalla collinearità tra regressori — è stato condotto sull'intero panel ($NT = 406$) prima del partizionamento in \textit{training} e \textit{test set} del Capitolo 3; tale aspetto sarà richiamato esplicitamente nella valutazione dei potenziali fattori di dipendenza tra addestramento e verifica.
+
+% ==============================================================================
+% CAPITOLO 2: ANALISI ECONOMETRICA PANEL
+% ==============================================================================
+\chapter{Analisi Econometrica Panel}
+
+\section{Impostazione del modello panel}
+
+Confrontare direttamente Paesi europei diversi con una semplice regressione lineare sull'intero campione comporta un rischio evidente: ogni Paese ha caratteristiche storiche, culturali e istituzionali che cambiano molto lentamente nel tempo e che possono essere legate sia agli indicatori socio-economici sia al livello di fecondità. Se queste caratteristiche non osservate vengono ignorate, le stime possono attribuire ai regressori differenze che dipendono in realtà dal contesto nazionale.
+
+Sfruttando la struttura longitudinale del dataset ($N = 29$ Paesi osservati per $T = 14$ anni, $NT = 406$ osservazioni), il riferimento principale di questo capitolo è il modello a effetti fissi bidirezionali (\textit{Two-Way Fixed Effects}, TWFE). Questo modello stima le associazioni utilizzando esclusivamente le variazioni nel tempo interne a ciascun Paese, al netto degli andamenti comuni a tutta l'area europea.
+
+Includendo i $k = 23$ regressori validati nel Capitolo 1, l'equazione di riferimento è:
+\begin{equation}
+    \text{TFR}_{it} = \alpha_i + \lambda_t + \mathbf{x}_{it}^{\top}\boldsymbol{\beta} + \varepsilon_{it},
+    \qquad i = 1, \dots, 29; \quad t = 2010, \dots, 2023
+    \label{eq:twfe}
+\end{equation}
+dove:
+\begin{itemize}[label={--}, leftmargin=*]
+    \item $\text{TFR}_{it}$ è il Tasso di Fecondità Totale del Paese $i$ nell'anno $t$;
+    \item $\alpha_i$ è l'effetto fisso di Paese, che assorbe tutte le caratteristiche nazionali costanti nel periodo 2010--2023;
+    \item $\lambda_t$ è l'effetto fisso di anno, che cattura gli shock e le tendenze comuni a tutti i Paesi nell'anno $t$ (crisi dei debiti sovrani, pandemia del 2020--2021, rincaro dei prezzi nel 2022--2023);
+    \item $\mathbf{x}_{it}$ è il vettore dei 23 regressori socio-economici e $\boldsymbol{\beta}$ il vettore dei parametri da stimare;
+    \item $\varepsilon_{it}$ è la componente di errore residua.
+\end{itemize}
+
+Per rendere leggibili i coefficienti e gli errori standard delle variabili espresse su scale numericamente molto grandi (evitando valori arrotondati a $0{,}0000$ in tabella), prima della stima tre regressori sono stati riscalati senza alterare la struttura del modello: \texttt{reddito\_mediano\_pps} è espresso in migliaia di PPS (diviso per $1{.}000$), mentre \texttt{densita\_popolazione} e \texttt{spesa\_famiglia\_pps\_hab} sono divisi per $100$ (rispettivamente centinaia di abitanti per $\text{km}^2$ e centinaia di PPS per abitante).
+
+Come chiarito nell'Introduzione, poiché si lavora su dati osservazionali aggregati a livello nazionale, tutti i coefficienti stimati in questo capitolo vanno letti come \textbf{associazioni condizionate} tra serie nazionali, e non come effetti causali sui comportamenti delle singole persone o famiglie.
+
+L'analisi si sviluppa in sei passaggi: scelta dello stimatore e controlli sui residui (Sezione~2.2), risultati dei modelli statici e andamento degli effetti fissi (Sezione~2.3), specificazioni con regressori ritardati di uno e due anni (Sezione~2.4), scomposizione per ordine di nascita con test formale di uguaglianza tra primo e secondo figlio (Sezione~2.5), verifica della tenuta statistica rispetto al numero elevato di test svolti (Sezione~2.6) e controllo di robustezza sui 28 Paesi con dati disponibili per i prezzi delle abitazioni (Sezione~2.7).
+
+\section{Scelta dello stimatore e test diagnostici}
+
+\subsection{I quattro stimatori a confronto}
+
+Per verificare come cambiano le stime al variare delle ipotesi sulle differenze non osservate tra Paesi e tra anni, vengono confrontati quattro stimatori standard:
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Pooled OLS:} applica i minimi quadrati ordinari a tutte le 406 osservazioni imponendo un'unica intercetta ($\alpha_i = \alpha$, $\lambda_t = 0$). Ignora la struttura panel e risulta distorto se le differenze stabili tra Paesi sono correlate ai regressori.
+    \item \textbf{One-Way Fixed Effects (FE):} include le intercette nazionali $\alpha_i$, lavorando sugli scarti rispetto alla media di ciascun Paese, ma non controlla per gli shock annuali comuni ($\lambda_t = 0$).
+    \item \textbf{Random Effects (RE):} tratta le differenze tra Paesi $\alpha_i$ come variabili casuali indipendenti dai regressori $\mathbf{x}_{it}$ e stima i parametri tramite minimi quadrati generalizzati (GLS).
+    \item \textbf{Two-Way Fixed Effects (TWFE):} include sia gli effetti fissi di Paese $\alpha_i$ sia gli effetti fissi di anno $\lambda_t$, depurando le stime sia dalle differenze stabili tra nazioni sia dal trend comune europeo.
+\end{enumerate}
+
+\subsection{Test di specificazione e scelta degli errori standard}
+
+La scelta della specificazione TWFE e del metodo di calcolo degli errori standard si basa sui test diagnostici riassunti nella Tabella~\ref{tab:test_diagnostici}:
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Effetti fissi di Paese (One-Way FE vs Pooled OLS):} il test $F$ rifiuta nettamente l'ipotesi di intercetta comune ($F(28, 354) = 21{,}084$, $p < 0{,}0001$), confermando che il modello Pooled OLS non è adeguato.
+    \item \textbf{Effetti fissi di anno (TWFE vs One-Way FE):} il test $F$ conferma che le intercette annuali sono congiuntamente molto significative ($F(13, 341) = 6{,}975$, $p < 0{,}0001$). Come già verificato nella Tabella~\ref{tab:vif_confronto} del Capitolo 1, nella trasformazione \textit{two-way within} tutti i 23 regressori presentano inoltre un VIF inferiore a $4$ (massimo $3{,}86$ per \texttt{densita\_popolazione}), escludendo problemi di multicollinearità.
+    \item \textbf{Confronto tra One-Way FE e Random Effects (Test di Hausman):} il test di Hausman standard restituisce $\chi^2(23) = 24{,}391$ ($p = 0{,}3824$) e non rifiuta formalmente il modello Random Effects alle soglie consuete. Tuttavia, questo test presuppone errori omoschedastici e privi di autocorrelazione nel tempo — ipotesi entrambe chiaramente smentite dai test sui residui qui sotto. Inoltre, sul piano economico e demografico, è difficile escludere che fattori nazionali non osservati (norme familiari, assetti del welfare, organizzazione del lavoro) siano correlati ai regressori: lo stimatore a effetti fissi resta consistente anche in presenza di tale correlazione e rappresenta quindi la scelta più prudente, affiancata comunque dalle stime RE nella Tabella~\ref{tab:confronto_4_modelli} per confronto diretto.
+    \item \textbf{Dipendenza trasversale (Test di Pesaran CD):} nel modello One-Way FE i residui risultano fortemente correlati tra Paesi diversi nello stesso anno ($z = 7{,}139$, $p < 0{,}0001$). L'introduzione degli effetti fissi annuali nel modello TWFE riduce nettamente questa dipendenza ($z = -2{,}369$, $p = 0{,}0178$), pur lasciando una correlazione residua contenuta di cui tenere conto.
+    \item \textbf{Autocorrelazione seriale ed eteroschedasticità:} il test di Breusch-Godfrey/Wooldridge evidenzia una forte correlazione dei residui nel tempo all'interno di ciascun Paese ($\chi^2(14) = 181{,}630$, $p < 0{,}0001$), e il test di Breusch-Pagan studentizzato rifiuta l'ipotesi di varianza costante ($BP(23) = 53{,}045$, $p = 0{,}0004$).
+\end{enumerate}
+
+In presenza di autocorrelazione ed eteroschedasticità, i coefficienti stimati restano consistenti ma gli errori standard ordinari risultano sottostimati. In tutto il capitolo l'inferenza è quindi condotta con \textbf{errori standard robusti clusterizzati per Paese} secondo Arellano (correzione HC1), che tengono conto sia della varianza non costante sia della dipendenza temporale all'interno di ciascuna serie nazionale.
+
+\input{03_outputs/tables/03_Modelli_Panel/tab_test_diagnostici.tex}
+
+\FloatBarrier
+
+\section{Risultati dei modelli statici}
+
+\subsection{Le associazioni principali nel modello TWFE}
+
+Le Tabelle~\ref{tab:confronto_4_modelli} e~\ref{tab:fit_4_modelli} e la Figura~\ref{fig:confronto_4_mod} mettono a confronto le stime dei quattro modelli su \texttt{tfr\_tot}. Va ricordato che gli $R^2$ della Tabella~\ref{tab:fit_4_modelli} non sono direttamente confrontabili tra stimatori diversi perché si riferiscono a trasformazioni differenti della variabile dipendente (varianza totale nel Pooled OLS, varianza \textit{within} nei modelli a effetti fissi). Nel modello TWFE i 23 regressori spiegano il $53{,}24\%$ della varianza residua \textit{within} ($R^2_{\text{within}} = 0{,}5324$, $R^2$ corretto $= 0{,}4446$).
+
+\input{03_outputs/tables/03_Modelli_Panel/tab_confronto_4_modelli.tex}
+
+\input{03_outputs/tables/03_Modelli_Panel/tab_fit_4_modelli.tex}
+
+Osservando la colonna \textit{Two-Way FE} della Tabella~\ref{tab:confronto_4_modelli}, quattro regressori risultano statisticamente significativi al $5\%$ (tre dei quali all'$1\%$) e uno al $10\%$:
+\begin{itemize}[label={--}, leftmargin=*]
+    \item \textbf{Sovraffollamento abitativo (\texttt{sovraffollamento\_abitativo}, $\hat{\beta} = -0{,}0095^{***}$, $p = 0{,}0003$):} mostra un'associazione negativa robusta e stabile in tutti e quattro gli stimatori (da $-0{,}0069^{***}$ nel Pooled OLS a $-0{,}0110^{***}$ nel Random Effects). Nella stima TWFE, un incremento di 10 punti percentuali nella quota nazionale di popolazione in alloggi sovraffollati si associa a un TFR inferiore in media di circa $0{,}095$ figli per donna.
+    \item \textbf{Tasso di divorzi (\texttt{tasso\_divorzi}, $\hat{\beta} = -0{,}0639^{***}$, $p = 0{,}0010$):} presenta un'associazione negativa significativa in tutte le specificazioni e particolarmente netta nel TWFE: un divorzio in più ogni $1{.}000$ abitanti si accompagna a un TFR mediamente più basso di $0{,}064$ figli per donna.
+    \item \textbf{Quota di donne in età feconda (\texttt{quota\_donne\_15\_49}, $\hat{\beta} = -0{,}0477^{***}$, $p = 0{,}0021$):} risulta associata negativamente al TFR nel One-Way FE ($-0{,}0315^{**}$) e nel TWFE. Poiché il TFR è già standardizzato per età, questo segno non va letto come un nesso diretto di causa, ma segnala probabilmente spostamenti interni alla distribuzione per età tra 15 e 49 anni o dinamiche demografiche concomitanti non catturate completamente dagli altri indicatori aggregati.
+    \item \textbf{Età media al primo parto (\texttt{eta\_primo\_figlio}, $\hat{\beta} = -0{,}0858^{**}$, $p = 0{,}0255$):} mantiene un'associazione negativa in tutti i modelli (un anno in più nell'età media al primo figlio si associa a un TFR annuale più basso di circa $0{,}086$ figli per donna). Come discusso nell'Introduzione richiamando Bongaarts e Feeney \cite{bongaarts1998quantum}, una parte di questa relazione riflette l'\textit{effetto tempo} legato allo slittamento delle nascite tra anni successivi, oltre a un eventuale recupero incompleto in età più avanzata.
+    \item \textbf{Inflazione dei canoni di locazione (\texttt{inflazione\_affitti}, $\hat{\beta} = -0{,}0031^{*}$, $p = 0{,}0725$):} nel modello contemporaneo mostra un'associazione negativa debole, significativa solo al $10\%$, mentre risulta più chiara nel One-Way FE ($-0{,}0046^{**}$) e nel Random Effects ($-0{,}0047^{***}$).
+\end{itemize}
+
+È altrettanto istruttivo osservare quali variabili \textbf{perdono significatività} passando al modello TWFE:
+\begin{itemize}[label={--}, leftmargin=*]
+    \item \textbf{Inflazione generale (\texttt{inflazione\_hicp}):} negativa e significativa nel One-Way FE ($-0{,}0057^{***}$) e nel Random Effects ($-0{,}0059^{***}$), si azzera completamente nel TWFE ($+0{,}0003$, $p = 0{,}944$), poiché l'impennata inflazionistica del 2022--2023 ha colpito simultaneamente l'intera Europa ed è quindi assorbita dagli effetti fissi di anno $\lambda_t$.
+    \item \textbf{Spesa pubblica per la famiglia (\texttt{spesa\_famiglia\_pil}):} positiva e significativa nel One-Way FE ($+0{,}0594^{***}$) e nel Random Effects ($+0{,}0587^{***}$), scende a $+0{,}0231$ e non è più statisticamente significativa nel TWFE ($p = 0{,}318$). Va inoltre ricordato che questo indicatore è particolarmente esposto a relazioni bidirezionali: un maggior numero di nascite fa crescere automaticamente le prestazioni erogate, e il rapporto spesa/PIL aumenta meccanicamente anche nelle fasi in cui il PIL si contrae.
+    \item \textbf{Disoccupazione femminile (\texttt{disocc\_femm}):} negativa e significativa nel Pooled OLS ($-0{,}0171^{***}$), nel One-Way FE ($-0{,}0124^{**}$) e nel Random Effects ($-0{,}0135^{**}$), si attenua e perde significatività nel modello contemporaneo TWFE ($-0{,}0079$, $p = 0{,}187$); come si vedrà nella Sezione~2.4, la relazione emerge invece in modo molto netto sui ritardi temporali.
+    \item \textbf{Altri indicatori:} a parità di effetti fissi di Paese e di anno, né il reddito mediano in PPS, né la copertura degli asili nido, né la spesa pro capite in PPS, né la quota di nati fuori dal matrimonio mostrano associazioni contemporanee statisticamente significative con il TFR.
+\end{itemize}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{03_outputs/graphics/03_Modelli_Panel/confronto_4_modelli_ci.pdf}
+    \caption{Confronto delle stime puntuali e degli intervalli di confidenza al $95\%$ tra Pooled OLS, One-Way FE, Random Effects e Two-Way FE (errori standard robusti Arellano).}
+    \label{fig:confronto_4_mod}
+\end{figure}
+
+\subsection{Andamento degli effetti fissi di anno e di Paese}
+
+L'esame delle componenti fisse stimate nel modello TWFE fornisce un'indicazione sostanziale spesso trascurata:
+\begin{itemize}[label={--}, leftmargin=*]
+    \item \textbf{Effetti fissi di anno ($\hat{\lambda}_t$, Figura~\ref{fig:ef_anni}):} posti pari a zero nel 2010, mostrano una discesa quasi continua per tutto il periodo: $-0{,}072$ nel 2011, $-0{,}154$ nel 2015, $-0{,}300$ nel 2019 e $-0{,}373$ nel 2020; dopo una lieve risalita nel 2021 ($-0{,}349$) in corrispondenza del rimbalzo post-lockdown, il calo riprende con forza nel 2022 ($-0{,}447$) fino a raggiungere $-0{,}516$ figli per donna nel 2023. Questo è un risultato chiave della tesi: \textbf{una quota ampia del calo comune della fecondità europea tra il 2010 e il 2023 non è spiegata dai 23 indicatori socio-economici inclusi nel modello}. Ciò suggerisce il peso di fattori condivisi non catturati dalle serie aggregate disponibili — quali cambiamenti culturali, percezioni di incertezza e aspettative sul futuro, o il rincaro dei prezzi di acquisto delle abitazioni.
+    \item \textbf{Effetti fissi di Paese ($\hat{\alpha}_i$, Figura~\ref{fig:ef_paesi}):} rappresentano lo scarto medio permanente del TFR di ciascun Paese rispetto alla media del campione, a parità dei 23 regressori. L'ampiezza di questi differenziali conferma quanto siano rilevanti le specificità istituzionali e culturali di lungo periodo.
+    \item \textbf{Confronto osservati vs predetti (Figura~\ref{fig:oss_pred_twfe}):} il modello TWFE completo raggiunge un $R^2$ complessivo pari a $0{,}8808$, con punti ben allineati lungo la bisettrice. Tuttavia, questo elevato allineamento dipende in gran parte dagli effetti fissi di Paese e di anno stessi: la reale capacità esplicativa dei 23 indicatori socio-economici sulle variazioni interne ai Paesi è misurata invece dall'$R^2_{\text{within}} = 0{,}5324$, ed è questa la grandezza corretta da considerare per valutare il peso delle variabili osservate.
+\end{itemize}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{03_outputs/graphics/03_Modelli_Panel/ef_anni_twfe.pdf}
+    \caption{Effetti fissi temporali stimati nel modello TWFE (base $2010 = 0$).}
+    \label{fig:ef_anni}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{03_outputs/graphics/03_Modelli_Panel/ef_paesi_twfe.pdf}
+    \caption{Effetti fissi individuali per Paese stimati nel modello TWFE (scarto rispetto alla media del campione).}
+    \label{fig:ef_paesi}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{03_outputs/graphics/03_Modelli_Panel/osservati_vs_predetti_twfe.pdf}
+    \caption{TFR osservato rispetto al TFR predetto dal modello TWFE ($N = 406$; $R^2$ complessivo $= 0{,}881$, $R^2_{\text{within}} = 0{,}532$).}
+    \label{fig:oss_pred_twfe}
+\end{figure}
+
+\FloatBarrier
+
+\section{Specificazioni con regressori ritardati ($t-1$ e $t-2$)}
+
+Nel modello statico il TFR dell'anno $t$ viene messo in relazione con gli indicatori dello stesso anno. Poiché però tra la decisione di avere un figlio, il concepimento e la nascita trascorrono almeno nove mesi — e spesso tempi ancora più lunghi per valutare la stabilità lavorativa o abitativa — è utile verificare come cambino le associazioni ritardando tutti i 23 regressori di un anno ($\mathbf{x}_{i,t-1}$, $NT = 377$) e di due anni ($\mathbf{x}_{i,t-2}$, $NT = 348$).
+
+Le Tabelle~\ref{tab:confronto_lag} e~\ref{tab:fit_lag} e le Figure~\ref{fig:confronto_lag_23} e~\ref{fig:traj_lag} mostrano l'evoluzione delle stime TWFE da $t$ a $t-2$. L'$R^2_{\text{within}}$ scende gradualmente da $0{,}5324$ ($t$) a $0{,}5074$ ($t-1$) e $0{,}4774$ ($t-2$), ma per diverse variabili economiche il segnale diventa più chiaro proprio con il ritardo:
+\begin{itemize}[label={--}, leftmargin=*]
+    \item \textbf{Disoccupazione femminile (\texttt{disocc\_femm}):} non significativa nell'anno contemporaneo ($-0{,}0079$), diventa negativa e significativa all'$1\%$ sia a un anno di ritardo ($-0{,}0162^{***}$) sia a due anni ($-0{,}0198^{***}$). Un incremento di 5 punti percentuali della disoccupazione femminile due anni prima si associa a un TFR inferiore di circa $0{,}099$ figli per donna, in linea con i tempi fisiologici tra peggioramento del mercato del lavoro e contrazione delle nascite.
+    \item \textbf{Inflazione dei canoni di locazione (\texttt{inflazione\_affitti}):} passa da un'associazione debole nell'anno contemporaneo ($-0{,}0031^{*}$) a coefficienti negativi e significativi al $5\%$ sia a $t-1$ ($-0{,}0042^{**}$) sia a $t-2$ ($-0{,}0045^{**}$), indicando che aumenti più rapidi degli affitti si accompagnano a una fecondità più bassa nei due anni successivi.
+    \item \textbf{Istruzione terziaria femminile (\texttt{istruzione\_terz\_f}):} non significativa al tempo $t$ ($+0{,}0045$), assume un'associazione positiva e significativa al ritardo $t-1$ ($+0{,}0069^{**}$) e $t-2$ ($+0{,}0077^{***}$), a parità di età media al primo figlio e di effetti fissi.
+    \item \textbf{Sovraffollamento abitativo (\texttt{sovraffollamento\_abitativo}):} conferma un'associazione negativa stabile e significativa all'$1\%$ su tutti e tre gli orizzonti ($-0{,}0095^{***}$ a $t$, $-0{,}0093^{***}$ a $t-1$, $-0{,}0084^{***}$ a $t-2$).
+    \item \textbf{Reddito mediano in PPS (\texttt{reddito\_mediano\_pps}):} grazie alla riscalatura in migliaia di PPS, emerge un coefficiente negativo e significativo al $5\%$ al solo ritardo $t-2$ ($-0{,}0200^{**}$, contro $-0{,}0034$ a $t$ e $-0{,}0086$ a $t-1$). Questo risultato, di segno opposto a quanto atteso sui microdati individuali, segnala che a livello aggregato nazionale variazioni congiunturali del reddito mediano al netto del trend europeo non si accompagnano a un rialzo della fecondità nel breve periodo.
+    \item \textbf{Variabili concentrate sull'anno contemporaneo:} \texttt{tasso\_divorzi} ($-0{,}0639^{***}$ a $t$) perde significatività a $t-1$ ($-0{,}0250$) e $t-2$ ($-0{,}0153$); \texttt{eta\_primo\_figlio} resta significativa a $t-1$ ($-0{,}0813^{**}$) ma si attenua a $t-2$ ($-0{,}0630$, non significativa), e \texttt{quota\_donne\_15\_49} scende da $-0{,}0477^{***}$ a $-0{,}0313^{*}$ ($t-1$) e $-0{,}0239$ ($t-2$). Infine, \texttt{spesa\_famiglia\_pil} rimane non significativa su tutti e tre i ritardi.
+\end{itemize}
+
+\input{03_outputs/tables/03_Modelli_Panel/tab_confronto_lag.tex}
+
+\input{03_outputs/tables/03_Modelli_Panel/tab_fit_lag.tex}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth, height=0.88\textheight, keepaspectratio]{03_outputs/graphics/03_Modelli_Panel/confronto_dinamico_23_lag.pdf}
+    \caption{Confronto delle stime TWFE su tutti i 23 regressori al variare del ritardo ($t$, $t-1$, $t-2$) con intervalli di confidenza al $95\%$ (SE robusti Arellano).}
+    \label{fig:confronto_lag_23}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{03_outputs/graphics/03_Modelli_Panel/traiettoria_dinamica_focus.pdf}
+    \caption{Andamento dei coefficienti stimati ($t \rightarrow t-1 \rightarrow t-2$) su sei regressori principali con banda di confidenza al $95\%$.}
+    \label{fig:traj_lag}
+\end{figure}
+
+\FloatBarrier
+
+\section{Analisi per ordine di nascita: primo e secondo figlio}
+
+Il TFR aggrega nascite di ordine diverso. Le condizioni economiche, lavorative e abitative possono tuttavia associarsi in modo differente al passaggio al primo figlio (\texttt{tfr\_1}) rispetto al passaggio al secondo figlio (\texttt{tfr\_2}). Come precisato nel Capitolo 1, per evitare distorsioni da imputazione sulla variabile risposta, entrambe le stime vengono condotte sulle $400$ osservazioni Paese-anno effettivamente rilevate (escludendo i 6 valori mancanti di Danimarca 2010--2011, Francia 2010--2012 e Ungheria 2011).
+
+Per stabilire se una variabile presenti davvero un'associazione diversa tra primo e secondo figlio, non basta confrontare le stelle di significatività nelle due regressioni separate: gli intervalli di confidenza possono infatti sovrapporsi ampiamente (Figura~\ref{fig:confronto_ordini}). La Tabella~\ref{tab:confronto_ordini} affianca quindi alle stime TWFE su \texttt{tfr\_1} ($R^2_{\text{within}} = 0{,}3922$) e \texttt{tfr\_2} ($R^2_{\text{within}} = 0{,}5103$, Tabella~\ref{tab:fit_ordini}) un \textbf{test formale di uguaglianza dei coefficienti} ($H_0: \beta^{(1)}_j = \beta^{(2)}_j$), ottenuto stimando il medesimo modello TWFE sulla differenza $\texttt{tfr\_1} - \texttt{tfr\_2}$ sullo stesso campione di 400 osservazioni con errori standard clusterizzati per Paese.
+
+\input{03_outputs/tables/03_Modelli_Panel/tab_confronto_ordini.tex}
+
+\input{03_outputs/tables/03_Modelli_Panel/tab_fit_ordini.tex}
+
+La lettura congiunta delle stime separate e della colonna della differenza (\texttt{Diff.}) porta a conclusioni molto più prudenti e precise rispetto al solo confronto visivo:
+\begin{itemize}[label={--}, leftmargin=*]
+    \item \textbf{Associazioni comuni a primo e secondo figlio:} \texttt{tasso\_divorzi} presenta coefficienti negativi e molto simili su entrambi gli ordini ($-0{,}0250^{***}$ su \texttt{tfr\_1} e $-0{,}0235^{***}$ su \texttt{tfr\_2}; differenza $-0{,}0015$, non significativa). Anche \texttt{sovraffollamento\_abitativo} è negativo e significativo all'$1\%$ sia sul primo ($-0{,}0043^{***}$) sia sul secondo figlio ($-0{,}0031^{***}$), con una differenza contenuta ma statisticamente significativa a sfavore del primo ordine ($-0{,}0012^{**}$).
+    \item \textbf{Differenze confermate dal test formale ($p < 0{,}05$ sulla differenza):} \texttt{gender\_pay\_gap} mostra un'associazione negativa significativa sul primo figlio ($-0{,}0049^{**}$) e quasi nulla sul secondo ($-0{,}0011$), con una differenza confermata all'$1\%$ ($-0{,}0038^{***}$). Sul versante opposto, \texttt{quota\_donne\_15\_49} ($-0{,}0092$ su \texttt{tfr\_1} contro $-0{,}0207^{***}$ su \texttt{tfr\_2}; differenza $+0{,}0115^{***}$) e \texttt{reddito\_mediano\_pps} ($+0{,}0015$ contro $-0{,}0055^{**}$; differenza $+0{,}0069^{***}$) presentano un'associazione negativa più marcata sul secondo ordine. Emerge inoltre un segno divergente per \texttt{densita\_popolazione} ($-0{,}0177$ non significativo su \texttt{tfr\_1} contro $+0{,}0266^{***}$ su \texttt{tfr\_2}; differenza $-0{,}0444^{***}$). Altre differenze risultano statisticamente significative sulla colonna \texttt{Diff.} pur a fronte di coefficienti non significativi nelle singole equazioni (\texttt{spesa\_famiglia\_pps\_hab}, \texttt{nati\_fuori\_matrimonio}, \texttt{indice\_dipendenza\_anziani} e \texttt{inflazione\_hicp}), e vanno quindi interpretate con cautela.
+    \item \textbf{Differenze non confermate dal test formale:} \texttt{eta\_primo\_figlio} risulta significativa sul secondo figlio ($-0{,}0433^{***}$) e non sul primo ($-0{,}0313$), ma la differenza tra i due coefficienti ($+0{,}0120$, SE $0{,}0116$) non è statisticamente significativa: non vi è quindi evidenza formale per affermare che il legame sia diverso tra i due ordini. Lo stesso vale per \texttt{inflazione\_affitti} ($-0{,}0008$ su \texttt{tfr\_1} vs $-0{,}0011^{**}$ su \texttt{tfr\_2}; differenza $+0{,}0003$ non significativa) e per \texttt{spesa\_famiglia\_pil} (non significativa in nessuna delle tre colonne).
+\end{itemize}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{03_outputs/graphics/03_Modelli_Panel/confronto_ordini_ci.pdf}
+    \caption{Stime TWFE e intervalli di confidenza al $95\%$ per ordine di nascita (\texttt{tfr\_1} vs \texttt{tfr\_2}, $N = 400$, errori standard robusti Arellano).}
+    \label{fig:confronto_ordini}
+\end{figure}
+
+\FloatBarrier
+
+\section{Robustezza statistica rispetto ai test multipli}
+
+Complessivamente, nelle cinque specificazioni TWFE principali di questo capitolo (statica, ritardo $t-1$, ritardo $t-2$, primo figlio e secondo figlio) vengono stimati $5 \times 23 = 115$ coefficienti. Quando si eseguono oltre cento test di ipotesi simultaneamente al livello convenzionale del $5\%$, diversi coefficienti possono risultare significativi per puro caso anche in assenza di una reale relazione sottostante.
+
+Per controllare questo rischio, la Tabella~\ref{tab:robustezza_bh} applica ai $p$-value grezzi del modello TWFE statico la correzione di \textbf{Benjamini-Hochberg (BH)}, che controlla il tasso atteso di falsi positivi (\textit{False Discovery Rate}) sia considerando i soli 23 regressori del modello base (\texttt{p BH (modello)}) sia considerando l'insieme dei 115 coefficienti delle cinque specificazioni TWFE principali (\texttt{p BH (Cap. 2)}).
+
+\input{03_outputs/tables/03_Modelli_Panel/tab_robustezza_bh.tex}
+
+La verifica seleziona con chiarezza il nucleo più solido dei risultati:
+\begin{itemize}[label={--}, leftmargin=*]
+    \item \textbf{Associazioni robuste alla correzione:} tre variabili restano significative sotto la soglia del $5\%$ anche dopo la correzione di Benjamini-Hochberg sui 115 test delle cinque specificazioni principali: \texttt{sovraffollamento\_abitativo} ($p_{\text{grezzo}} = 0{,}0003$; $p_{\text{BH,mod}} = 0{,}0066$; $p_{\text{BH,cap}} = 0{,}0110$), \texttt{tasso\_divorzi} ($p_{\text{grezzo}} = 0{,}0010$; $p_{\text{BH,mod}} = 0{,}0114$; $p_{\text{BH,cap}} = 0{,}0164$) e \texttt{quota\_donne\_15\_49} ($p_{\text{grezzo}} = 0{,}0021$; $p_{\text{BH,mod}} = 0{,}0161$; $p_{\text{BH,cap}} = 0{,}0268$).
+    \item \textbf{Associazioni non robuste alla correzione:} \texttt{eta\_primo\_figlio} ($p_{\text{grezzo}} = 0{,}0255$) sale a $p_{\text{BH}} = 0{,}1467$ nel modello base e $0{,}1276$ sui 115 test principali; \texttt{inflazione\_affitti} ($p_{\text{grezzo}} = 0{,}0725$) sale oltre $0{,}29$.
+\end{itemize}
+
+\FloatBarrier
+
+\section{Verifica di robustezza con i prezzi delle abitazioni (28 Paesi)}
+
+Come discusso nel Capitolo~1, la variazione annua dell'indice dei prezzi delle abitazioni (\texttt{prezzi\_case\_var}, tabella Eurostat \texttt{prc\_hpi\_a}) è stata esclusa dal panel principale perché priva di qualsiasi rilevazione per la Grecia sull'intero periodo 2010--2023 (oltre a presentare lacune per la Svizzera nel 2010--2017 e per Austria, Italia e Polonia nel 2010). Poiché gli indicatori sugli affitti non sostituiscono del tutto l'andamento dei prezzi di acquisto, la Tabella~\ref{tab:robustezza_hpi} verifica se l'inclusione di questa variabile sul sotto-campione osservato modifichi le conclusioni del modello TWFE.
+
+Sulle $381$ osservazioni valide relative a $28$ Paesi, \texttt{prezzi\_case\_var} registra una variazione media annua del $4{,}02\%$ (deviazione standard $5{,}83$, mediana $4{,}40\%$, da $-17{,}10\%$ a $+22{,}30\%$) e non introduce problemi di multicollinearità: il suo VIF nella trasformazione \textit{two-way within} è pari a $1{,}67$, con un massimo di $4{,}13$ sull'intero insieme dei 24 regressori (\texttt{densita\_popolazione}). Per separare l'effetto del cambio di campione da quello dell'aggiunta della nuova variabile, la Tabella~\ref{tab:robustezza_hpi} affianca al modello base su 29 Paesi ($N = 406$) le stime sulle stesse $381$ osservazioni senza \texttt{prezzi\_case\_var}, con \texttt{prezzi\_case\_var} contemporanea ($t$) e con tutti i regressori ritardati di un anno ($t-1$, $N = 353$).
+
+\input{03_outputs/tables/03_Modelli_Panel/tab_robustezza_hpi.tex}
+
+Emergono tre indicazioni chiare:
+\begin{itemize}[label={--}, leftmargin=*]
+    \item \textbf{Nessuna associazione significativa a livello aggregato:} \texttt{prezzi\_case\_var} presenta coefficienti piccoli e statisticamente non significativi sia al tempo $t$ ($\hat{\beta} = +0{,}0024$, SE $0{,}0020$, $p = 0{,}234$) sia al ritardo $t-1$ ($\hat{\beta} = +0{,}0021$, SE $0{,}0021$, $p = 0{,}312$). A parità di campione ($N = 381$), la sua inclusione aumenta l'$R^2_{\text{within}}$ di soli $0{,}57$ punti percentuali (da $0{,}5594$ a $0{,}5651$; $R^2$ corretto da $0{,}4719$ a $0{,}4770$). Questo esito è coerente con quanto richiamato in letteratura \cite{van2025rising}: sulle medie nazionali, l'ostacolo che il rincaro delle case pone a chi vive in affitto o deve acquistare la prima abitazione può essere compensato dall'effetto positivo per chi è già proprietario, annullando il segnale netto aggregato.
+    \item \textbf{Stabilità delle associazioni principali:} sia togliendo la Grecia sia aggiungendo i prezzi delle abitazioni, il nucleo di risultati del capitolo resta praticamente invariato. Il sovraffollamento abitativo (\texttt{sovraffollamento\_abitativo}) resta stabile attorno a $-0{,}0095^{***}$ in tutte e quattro le colonne; \texttt{tasso\_divorzi} ($-0{,}0666^{***}$ a $t$), \texttt{quota\_donne\_15\_49} ($-0{,}0391^{***}$) ed \texttt{eta\_primo\_figlio} ($-0{,}0964^{***}$ a $t$ e $-0{,}0928^{**}$ a $t-1$) mantengono segno e rilevanza, così come il rafforzamento al ritardo $t-1$ di \texttt{disocc\_femm} ($-0{,}0199^{***}$) e \texttt{inflazione\_affitti} ($-0{,}0047^{**}$).
+    \item \textbf{Sensibilità al campione di \texttt{housing\_overburden}:} nel sotto-campione a 28 Paesi il sovraccarico dei costi abitativi diventa negativo e significativo al $5\%$ ($-0{,}0096^{**}$ senza HPI e $-0{,}0088^{**}$ con HPI al tempo $t$, contro $-0{,}0051$ non significativo sui 29 Paesi). Il fatto che il cambiamento avvenga già nella colonna senza HPI mostra che esso dipende dall'esclusione della Grecia — caratterizzata da valori particolarmente elevati di sovraccarico abitativo negli anni della crisi dei debiti sovrani — e non dall'introduzione dei prezzi delle case.
+\end{itemize}
+
+Nel complesso, nel modello TWFE statico le associazioni più robuste sul piano statistico riguardano il sovraffollamento abitativo, il tasso di divorzi e la struttura demografica femminile, mentre il peso di disoccupazione femminile, inflazione degli affitti e istruzione terziaria emerge soprattutto introducendo ritardi temporali di uno o due anni. Al contempo, l'andamento marcato degli effetti fissi annuali (fino a $-0{,}516$ nel 2023) indica che una parte rilevante del calo della fecondità europea resta comune a tutti i Paesi e non spiegata dai soli indicatori aggregati disponibili.
+
+% ==============================================================================
+% CAPITOLO 3: MODELLI PREDITTIVI E MACHINE LEARNING
+% ==============================================================================
+\chapter{Modelli Predittivi e Machine Learning}
+
+\section{Obiettivo dell'analisi predittiva}
+
+Nel Capitolo~2 il modello econometrico a effetti fissi bidirezionali ha permesso di stimare le associazioni tra le variazioni temporali interne a ciascun Paese e il Tasso di Fecondità Totale, controllando per 29 intercette nazionali e 14 intercette annuali. Quell'impostazione è adatta per descrivere come le serie si muovono insieme nel campione storico, ma non valuta quanto i soli indicatori socio-economici siano in grado di prevedere il livello del TFR su osservazioni escluse dalla fase di stima.
+
+In questo capitolo adottiamo quindi un approccio di previsione fuori campione (\textit{out-of-sample}): rimuoviamo gli identificativi di Paese (\texttt{geo}) e di anno (\texttt{year}) e addestriamo diversi algoritmi a prevedere \texttt{tfr\_tot} utilizzando soltanto i 23 indicatori validati nel Capitolo~1. L'esperimento verifica tre aspetti concreti:
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Modelli lineari contro non lineari:} valutare se le relazioni tra gli indicatori socio-economici e il TFR siano descritte adeguatamente da modelli lineari additivi, oppure se modelli capaci di cogliere soglie e interazioni riducano l'errore di previsione.
+    \item \textbf{Effetto della selezione delle variabili:} verificare se, su un campione di dimensioni contenute ($NT = 406$), ridurre il numero di regressori tramite criteri statistici o econometrici migliori o peggiori l'accuratezza rispetto all'uso di tutte e 23 le variabili.
+    \item \textbf{Confronto tra algoritmi e limiti della validazione su panel:} confrontare Regressione Lineare (OLS), Ridge Regression, Random Forest e Rete Neurale (MLP) — includendo una prova sull'aumento degli strati nascosti — e discutere in modo trasparente in che misura la struttura a panel del dataset influenzi la lettura degli errori fuori campione.
+\end{enumerate}
+
+Come nel Capitolo~2, restano escluse tutte le variabili derivate dal target (\texttt{tfr\_1}, \texttt{tfr\_2}, \texttt{quota\_primo\_figlio}, \texttt{quota\_secondo\_figlio}) e \texttt{disocc\_giovanile}, scartata in sede di controllo VIF.
+
+\section{Preparazione dei dati e selezione delle variabili}
+
+\subsection{Divisione train/test e standardizzazione}
+
+Le 406 osservazioni Paese-anno vengono suddivise casualmente (con seme fissato a \texttt{42} per garantire la replicabilità) in due insiemi disgiunti:
+\begin{itemize}[label={--}, leftmargin=*]
+    \item \textbf{Training set ($80\%$, $n_{\text{train}} = 324$ osservazioni):} utilizzato per la standardizzazione, la selezione dei sottoinsiemi di variabili, l'addestramento degli algoritmi e la scelta degli iperparametri tramite convalida incrociata.
+    \item \textbf{Test set ($20\%$, $n_{\text{test}} = 82$ osservazioni):} tenuto separato fino alla valutazione finale delle metriche di errore fuori campione.
+\end{itemize}
+
+Poiché Ridge, Lasso, PLS e Rete Neurale dipendono dalle unità di misura delle covariate, tutti i 23 regressori sono stati standardizzati a media zero e deviazione standard unitaria. Per evitare contaminazioni informative in questa fase, media ($\mu_j^{\text{train}}$) e deviazione standard ($\sigma_j^{\text{train}}$) sono state calcolate solo sulle 324 osservazioni del \textit{training set} e poi applicate anche al \textit{test set}:
+\begin{equation}
+    z_{ij} = \frac{x_{ij} - \mu_j^{\text{train}}}{\sigma_j^{\text{train}}}, \qquad j = 1, \dots, 23.
+    \label{eq:std_ml}
+\end{equation}
+Le altre possibili fonti di dipendenza tra \textit{training} e \textit{test set} — in particolare la presenza degli stessi Paesi in anni adiacenti e le operazioni preliminari svolte sull'intero panel nel Capitolo~1 — vengono discusse in dettaglio nella Sezione~3.5.
+
+\subsection{I quattro insiemi di variabili a confronto}
+
+Anche la selezione dei sottoinsiemi di variabili è stata eseguita unicamente sulle 324 osservazioni del \textit{training set}, definendo quattro configurazioni di ingresso:
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Set completo ($p = 23$):} include tutti i 23 regressori validati nel Capitolo~1, senza alcun filtro aggiuntivo.
+    \item \textbf{PLS-VIP $> 1$ ($p = 10$):} la regressione \textit{Partial Least Squares} (PLS) costruisce combinazioni lineari ortogonali dei 23 regressori standardizzati massimizzando la covarianza con \texttt{tfr\_tot}. Il numero di componenti viene scelto tramite convalida incrociata a 10 cartelle (\textit{10-fold CV}) con la regola parsimoniosa \textit{1-SE} (il modello più semplice entro uno standard error dall'errore minimo), ottenendo $H^* = 5$ componenti. L'indice \textit{Variable Importance in Projection} (VIP) misura il contributo di ciascuna variabile originaria $j$ alla formazione delle 5 componenti:
+    \begin{equation}
+        \text{VIP}_j = \sqrt{p \cdot \frac{\sum_{h=1}^{H^*} R^2(y, t_h)\, w_{jh}^2}{\sum_{h=1}^{H^*} R^2(y, t_h)}}.
+        \label{eq:pls_vip}
+    \end{equation}
+    Poiché per costruzione la media dei quadrati dei 23 punteggi VIP è pari a $1$, trattenere le variabili con $\text{VIP}_j > 1$ seleziona i 10 indicatori con contributo superiore alla media (Figura~\ref{fig:pls_vip}).
+    \item \textbf{Lasso con regola 1-SE ($p = 17$):} la regressione Lasso aggiunge ai minimi quadrati una penalizzazione $L_1$ proporzionale alla somma dei valori assoluti dei coefficienti:
+    \begin{equation}
+        \hat{\boldsymbol{\beta}}^{\text{Lasso}} = \arg\min_{\beta_0, \boldsymbol{\beta}} \left\{ \frac{1}{2 n_{\text{train}}} \sum_{i \in \mathcal{D}_{\text{train}}} \left(y_i - \beta_0 - \mathbf{z}_i^{\top}\boldsymbol{\beta}\right)^2 + \lambda \sum_{j=1}^{p} |\beta_j| \right\},
+        \label{eq:lasso}
+    \end{equation}
+    {\sloppy azzerando esattamente i coefficienti meno utili. Scegliendo $\lambda_{\text{1se}}$ via \textit{10-fold CV}, il modello trattiene 17 variabili ed esclude 6 regressori (\texttt{gender\_pay\_gap}, \texttt{indice\_dipendenza\_anziani}, \texttt{inflazione\_affitti}, \texttt{istruzione\_terz\_f}, \texttt{reddito\_mediano\_pps} e \texttt{spesa\_famiglia\_pps\_hab}).\par}
+    \item {\sloppy \textbf{Selezione econometrica TWFE ($p = 4$):} stima il modello a effetti fissi bidirezionali del Capitolo~2 sulle sole 324 osservazioni del \textit{training set} (con errori standard robusti di Arellano) e trattiene i regressori significativi al $5\%$: \texttt{sovraffollamento\_abitativo}, \texttt{istruzione\_terz\_f}, \texttt{tasso\_divorzi} e \texttt{quota\_donne\_15\_49}. Rispetto all'intero panel del Capitolo~2 ($NT = 406$, dove i quattro regressori al $5\%$ includevano \texttt{eta\_primo\_figlio} anziché \texttt{istruzione\_terz\_f}), la lieve differenza dipende dal campione ridotto del $20\%$ e sbilanciato imposto dallo split. Soprattutto, questo filtro isola solo variabili legate alle variazioni \textit{within}, non necessariamente utili a distinguere i livelli medi del TFR tra Paesi diversi.\par}
+\end{enumerate}
+
+La Tabella~\ref{tab:feature_selection} riassume la composizione dei quattro sottoinsiemi, mentre la Figura~\ref{fig:pls_vip} mostra la graduatoria completa degli indici PLS-VIP.
+
+{\footnotesize
+\setlength{\tabcolsep}{4pt}
+\input{03_outputs/tables/04_Machine_Learning/tab_feature_selection.tex}
+}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{03_outputs/graphics/04_Machine_Learning/pls_vip_scores.pdf}
+    \caption{Ordinamento dei 23 regressori secondo il punteggio PLS-VIP calcolato sul solo \textit{training set} ($H^* = 5$ componenti, regola 1-SE).}
+    \label{fig:pls_vip}
+\end{figure}
+
+\FloatBarrier
+
+\section{I quattro algoritmi confrontati e metriche di valutazione}
+
+Incrociando i 4 insiemi di variabili con 4 algoritmi si ottiene una griglia di 16 modelli:
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Regressione Lineare Multipla (OLS):} modello lineare di riferimento ($\hat{y}_i = \hat{\beta}_0 + \mathbf{z}_i^{\top}\hat{\boldsymbol{\beta}}$), basato su effetti marginali costanti e additivi.
+    \item \textbf{Ridge Regression (penalizzazione $L_2$):} regressione lineare con penalizzazione quadratica $\lambda \sum_{j=1}^{p} \beta_j^2$ (con $\lambda_{\text{min}}$ scelto tramite \textit{10-fold CV}). Il confronto con OLS verifica se la multicollinearità residua nella specificazione \textit{pooled} (segnalata nel Capitolo~1 per \texttt{reddito\_mediano\_pps}) peggiori la previsione lineare.
+    \item \textbf{Random Forest (\texttt{ranger}):} insieme di 500 alberi di regressione stimati su campioni \textit{bootstrap}, con selezione casuale di $\max(1, \lfloor p/3 \rfloor)$ variabili a ogni nodo e almeno 5 osservazioni per foglia terminale. Gli alberi partizionano lo spazio dei regressori catturando soglie e interazioni non lineari. Come metrica sul \textit{training set} viene riportato l'errore interno \textit{Out-of-Bag} (OOB), calcolato per ciascuna osservazione usando solo gli alberi che non l'hanno inclusa nel campione \textit{bootstrap}.
+    \item \textbf{Rete Neurale Multi-Layer Perceptron (MLP):} rete neurale \textit{feedforward} implementata in \texttt{torch} con tre strati nascosti di ampiezza decrescente (32, 16 e 8 unità; $1{.}441$ parametri sul set completo) e funzione di attivazione tangente iperbolica (\texttt{tanh}). Per limitare il sovraadattamento (\textit{overfitting}) su $n_{\text{train}} = 324$, si applicano quattro accorgimenti: standardizzazione della variabile risposta \texttt{tfr\_tot} sul \textit{training set}, \textit{Dropout} ($p = 0{,}25$ e $p = 0{,}20$) sui primi due strati nascosti, regolarizzazione \textit{weight decay} ($10^{-2}$) nell'ottimizzatore Adam (\texttt{lr = 0.003}) ed \textit{Early Stopping} con pazienza di 40 epoche monitorato su una quota di validazione interna ($15\%$ del \textit{training set}, pari a 48 osservazioni). Nella Sezione~3.4.2 si verifica inoltre cosa accade aumentando la profondità a 5 strati nascosti.
+\end{enumerate}
+
+Le prestazioni sul \textit{test set} ($n_{\text{test}} = 82$) vengono misurate tramite tre indici standard:
+\begin{equation}
+\begin{gathered}
+    \text{RMSE}_{\text{test}} = \sqrt{\frac{1}{n_{\text{test}}} \sum_{i \in \mathcal{D}_{\text{test}}} (y_i - \hat{y}_i)^2}, \qquad
+    \text{MAE}_{\text{test}} = \frac{1}{n_{\text{test}}} \sum_{i \in \mathcal{D}_{\text{test}}} |y_i - \hat{y}_i|, \\[6pt]
+    R^2_{\text{test}} = 1 - \frac{\sum_{i \in \mathcal{D}_{\text{test}}} (y_i - \hat{y}_i)^2}{\sum_{i \in \mathcal{D}_{\text{test}}} (y_i - \bar{y}_{\text{test}})^2}.
+\end{gathered}
+\label{eq:metriche_ml}
+\end{equation}
+
+\section{Risultati del confronto e analisi diagnostica}
+
+\subsection{Prestazioni sulla griglia $4 \times 4$}
+
+La Tabella~\ref{tab:risultati_ml} e la Figura~\ref{fig:confronto_ml} riportano i risultati di tutti e 16 i modelli (evidenziando in grassetto il modello con $\text{RMSE}_{\text{test}}$ più basso in ciascun sottoinsieme). Emerge un quadro coerente lungo quattro direttrici:
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Gerarchia costante tra algoritmi:} in tutti e quattro gli insiemi di variabili si osserva lo stesso ordinamento di accuratezza sul \textit{test set}:
+    \[\text{Random Forest} \;>\; \text{Rete Neurale (MLP)} \;>\; \text{OLS} \;\gtrsim\; \text{Ridge Regression}.\]
+    Sul set completo a 23 variabili, il Random Forest ottiene il risultato migliore ($\text{RMSE}_{\text{test}} = 0{,}0872$, $\text{MAE}_{\text{test}} = 0{,}0613$, $R^2_{\text{test}} = 0{,}8050$), riducendo l'errore quadratico medio di un terzo ($-33{,}3\%$) e guadagnando $24{,}4$ punti percentuali di $R^2_{\text{test}}$ rispetto a OLS ($\text{RMSE}_{\text{test}} = 0{,}1308$, $R^2_{\text{test}} = 0{,}5610$). La Rete Neurale (MLP) sul set completo si avvicina molto al Random Forest ($\text{RMSE}_{\text{test}} = 0{,}0908$, $\text{MAE}_{\text{test}} = 0{,}0682$, $R^2_{\text{test}} = 0{,}7888$).
+    \item \textbf{Confronto OLS vs Ridge:} in tutti e quattro i sottoinsiemi, Ridge Regression produce errori leggermente superiori o praticamente uguali a OLS (sul set completo $\text{RMSE}_{\text{test}} = 0{,}1349$ contro $0{,}1308$; $R^2_{\text{test}} = 0{,}5332$ contro $0{,}5610$). Anche in presenza della collinearità \textit{pooled} segnalata nel Capitolo~1 per \texttt{reddito\_mediano\_pps}, la penalizzazione $L_2$ non migliora la previsione: il limite dei modelli lineari rispetto a Random Forest e MLP dipende quindi dalla forma funzionale additiva e non dalla varianza indotta dalla collinearità.
+    \item \textbf{Effetto della selezione delle variabili:} l'impiego di tutte e 23 le variabili garantisce le prestazioni migliori per ciascuno dei quattro algoritmi. Il set Lasso ($p = 17$) mantiene risultati vicini sul Random Forest ($\text{RMSE}_{\text{test}} = 0{,}0904$, $R^2_{\text{test}} = 0{,}7905$) e su OLS ($0{,}1343$), mentre penalizza maggiormente la Rete Neurale ($0{,}1102$). Il set PLS-VIP ($p = 10$) rappresenta un compromesso compatto solo per il Random Forest ($\text{RMSE}_{\text{test}} = 0{,}0933$, $R^2_{\text{test}} = 0{,}7766$), laddove OLS ($R^2_{\text{test}} = 0{,}3867$) e MLP ($R^2_{\text{test}} = 0{,}4131$) perdono molta accuratezza.
+    \item \textbf{Crollo dei modelli lineari sul set TWFE ($p = 4$):} utilizzando solo le 4 variabili significative nel modello TWFE, OLS ($R^2_{\text{test}} = 0{,}0110$, $\text{RMSE}_{\text{test}} = 0{,}1964$) e Ridge ($R^2_{\text{test}} = 0{,}0102$) perdono quasi ogni capacità predittiva. Il risultato ha una spiegazione diretta: quelle 4 variabili colgono associazioni sulle variazioni temporali \textit{interne} ai Paesi quando sono presenti le intercette nazionali e annuali, ma da sole non bastano a spiegare in modo lineare le differenze di livello tra Paesi diversi. Anche il Random Forest su sole 4 variabili scende a $\text{RMSE}_{\text{test}} = 0{,}1356$ ($R^2_{\text{test}} = 0{,}5283$), restando leggermente al di sotto di OLS sul set completo ($0{,}1308$).
+\end{enumerate}
+
+\input{03_outputs/tables/04_Machine_Learning/tab_risultati_ml.tex}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{03_outputs/graphics/04_Machine_Learning/confronto_modelli_ml_tfr.pdf}
+    \caption{Confronto dell'errore quadratico medio fuori campione ($\text{RMSE}_{\text{test}}$) sui 16 modelli della griglia sperimentale ($n_{\text{test}} = 82$).}
+    \label{fig:confronto_ml}
+\end{figure}
+
+\FloatBarrier
+
+\subsection{Sensibilità della Rete Neurale (MLP) al numero di strati nascosti}
+
+Per verificare se il leggero svantaggio della Rete Neurale (MLP) rispetto al Random Forest dipenda da una capacità rappresentativa troppo ridotta dell'architettura a 3 strati (32--16--8 unità), la Tabella~\ref{tab:mlp_profondita} confronta sul set completo a 23 regressori la rete base con una rete più profonda a 5 strati nascosti (64--32--16--8--4 unità, con \textit{Dropout} $0{,}25$, $0{,}20$ e $0{,}15$ sui primi tre strati e medesimi criteri di regolarizzazione ed \textit{Early Stopping}).
+
+\input{03_outputs/tables/04_Machine_Learning/tab_mlp_profondita.tex}
+
+Aumentare la profondità da 3 a 5 strati triplica il numero di parametri da stimare (da $1{.}441$ a $4{.}321$) e sposta più avanti il punto di arresto ottimale (dall'epoca 268 all'epoca 391), ma \textbf{peggiora le prestazioni sia in addestramento sia fuori campione}: $\text{RMSE}_{\text{test}}$ sale da $0{,}0908$ a $0{,}1027$, $\text{MAE}_{\text{test}}$ passa da $0{,}0682$ a $0{,}0807$ e $R^2_{\text{test}}$ scende da $0{,}7888$ a $0{,}7295$. Su un dataset tabellare di dimensioni ridotte ($n_{\text{train}} = 324$), una rete più profonda diventa quindi più difficile da ottimizzare e più esposta alla varianza di stima, confermando la scelta dell'architettura più compatta a 3 strati e la maggiore stabilità del Random Forest su questa scala campionaria.
+
+\subsection{Analisi dei residui e importanza delle variabili nel Random Forest}
+
+Tre ulteriori elementi diagnostici completano il confronto:
+\begin{itemize}[label={--}, leftmargin=*]
+    \item \textbf{Residui fuori campione (Figura~\ref{fig:residui_16}):} i grafici dei residui ($\text{Osservato} - \text{Predetto}$) sulle 82 osservazioni di verifica confermano visivamente la minore dispersione del Random Forest (e della MLP sul set completo) rispetto a OLS e Ridge, che mostrano scostamenti sensibilmente più ampi, soprattutto nei sottoinsiemi ridotti PLS-VIP e TWFE.
+    \item \textbf{Osservati contro predetti sul \textit{test set} (Figura~\ref{fig:oss_pred_ml}):} il confronto diretto sul set completo a 23 variabili tra OLS ($R^2_{\text{test}} = 0{,}5610$) e Random Forest ($R^2_{\text{test}} = 0{,}8050$) evidenzia come le previsioni del Random Forest si dispongano molto più vicino alla bisettrice su tutto l'intervallo di variazione del TFR.
+    \item {\sloppy \textbf{Importanza delle variabili nel Random Forest (Figura~\ref{fig:rf_imp}):} misurando l'incremento medio dell'errore quadratico OOB prodotto dalla permutazione casuale di ciascun regressore sul set completo ($n_{\text{train}} = 324$), le variabili più rilevanti per prevedere il livello assoluto del TFR risultano \texttt{nati\_fuori\_matrimonio} ($0{,}01270$), \texttt{spesa\_famiglia\_pil} ($0{,}00977$), \texttt{quota\_affitto} ($0{,}00952$), \texttt{densita\_popolazione} ($0{,}00690$), \texttt{disocc\_femm} ($0{,}00630$), \texttt{spesa\_famiglia\_pps\_hab} ($0{,}00603$) ed \texttt{eta\_primo\_figlio} ($0{,}00475$), seguite da \texttt{occupazione\_femm\_25\_49} ($0{,}00392$) e \texttt{gini} ($0{,}00387$). Al contrario, le tre variabili risultate più robuste nel modello TWFE statico del Capitolo~2 — \texttt{sovraffollamento\_abitativo} ($0{,}00223$), \texttt{tasso\_divorzi} ($0{,}00219$) e \texttt{quota\_donne\_15\_49} ($0{,}00150$) — si collocano nella parte medio-bassa della graduatoria.\par}
+\end{itemize}
+
+Questo contrasto tra Capitolo~2 e Capitolo~3 è coerente con la diversa domanda a cui rispondono i due approcci: il modello TWFE depura le differenze stabili tra Paesi e isola i fattori che co-variano nel tempo all'interno della stessa nazione, mentre il Random Forest — privo dell'identificativo di Paese — sfrutta anzitutto gli indicatori strutturali che distinguono meglio i diversi profili nazionali europei.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{03_outputs/graphics/04_Machine_Learning/residui_16_modelli_tfr.pdf}
+    \caption{Residui fuori campione ($\text{Osservato} - \text{Predetto}$) rispetto ai valori predetti su tutti e 16 i modelli (\textit{test set}, $n_{\text{test}} = 82$).}
+    \label{fig:residui_16}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{03_outputs/graphics/04_Machine_Learning/osservati_vs_predetti_ml.pdf}
+    \caption{TFR osservato contro TFR predetto sul \textit{test set} ($n_{\text{test}} = 82$): confronto diretto sul set completo a 23 regressori tra OLS ($R^2_{\text{test}} = 0{,}5610$) e Random Forest ($R^2_{\text{test}} = 0{,}8050$).}
+    \label{fig:oss_pred_ml}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{03_outputs/graphics/04_Machine_Learning/rf_variable_importance.pdf}
+    \caption{Importanza delle 23 variabili nel Random Forest misurata tramite incremento dell'errore quadratico medio OOB alla permutazione casuale (\textit{training set}, $n_{\text{train}} = 324$).}
+    \label{fig:rf_imp}
+\end{figure}
+
+\FloatBarrier
+
+\section{Limiti della validazione su dati panel e cautele interpretative}
+
+I risultati della Tabella~\ref{tab:risultati_ml} non vanno letti come una misura neutrale della capacità dei modelli di prevedere la fecondità di un Paese mai osservato o di anni futuri lontani. Sotto questo profilo vanno evidenziati tre limiti metodologici essenziali:
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Struttura panel e riconoscimento implicito del Paese:} dividendo casualmente le 406 osservazioni Paese-anno ($80/20$), quasi ogni osservazione presente nel \textit{test set} ha nel \textit{training set} lo stesso Paese osservato negli anni immediatamente precedenti o successivi. Poiché le serie nazionali sono molto persistenti e diversi indicatori strutturali — proprio quelli ai primi posti nella Figura~\ref{fig:rf_imp}, come \texttt{nati\_fuori\_matrimonio}, \texttt{spesa\_famiglia\_pil}, \texttt{quota\_affitto} e \texttt{densita\_popolazione} — caratterizzano quasi univocamente ciascun Paese, un algoritmo ad alberi come il Random Forest può ``riconoscere'' il Paese e interpolare lungo la sua serie storica anche dopo la rimozione di \texttt{geo} e \texttt{year}. Ciò porta a \textbf{sovrastimare le prestazioni fuori campione} (e lo stesso errore interno OOB, che campiona comunque osservazioni degli stessi Paesi) e spiega in buona parte l'ampio margine del Random Forest sui modelli lineari. Per misurare la capacità di generalizzazione su nuovi contesti o sul futuro servirebbero una convalida per gruppi lasciando fuori interi Paesi (\textit{group cross-validation}) e/o una divisione temporale (ad esempio addestramento sul 2010--2019 e verifica sul 2020--2023), scenari nei quali è probabile che l'errore cresca sensibilmente e il vantaggio del Random Forest su OLS si riduca molto.
+    \item \textbf{Shock esogeni degli anni 2020--2023:} una divisione temporale esporrebbe inoltre i modelli alla rottura strutturale degli anni della pandemia di COVID-19 (2020--2021) e della successiva fiammata inflazionistica (2022--2023), ossia le annualità in cui il calo comune europeo si è accentuato (come emerso dagli effetti fissi temporali del Capitolo~2) e su cui i modelli addestrati su dati pre-pandemici tendono a commettere gli errori più elevati.
+    \item \textbf{Altre fonti residue di dipendenza tra addestramento e verifica:} sebbene standardizzazione e selezione delle variabili (PLS-VIP, Lasso e TWFE) siano state eseguite esclusivamente sul \textit{training set}, restano due passaggi preliminari svolti nel Capitolo~1 sull'intero dataset ($NT = 406$): l'imputazione \texttt{missForest} dei 77 valori mancanti nei regressori ($0{,}79\%$ delle celle) e l'esclusione di \texttt{disocc\_giovanile} tramite VIF. Pur avendo un impatto quantitativamente modesto rispetto alla struttura panel, si tratta di dipendenze residue da dichiarare per completezza.
+\end{enumerate}
+
+In conclusione, il confronto di questo capitolo mostra che, all'interno del perimetro europeo osservato, modelli non lineari come Random Forest e Rete Neurale (MLP) a 3 strati approssimano molto meglio i livelli di TFR rispetto a OLS e Ridge; tuttavia, tale accuratezza riflette in larga misura la capacità di ricostruire traiettorie di Paesi già presenti nel campione di addestramento, e non può essere interpretata né come prova di relazioni causali né come garanzia di precisione su Paesi o shock futuri non osservati.
 
 \bibliographystyle{plain}
 \bibliography{Bibleografia}
