@@ -3,7 +3,7 @@
 # Input:  01_data/panel_tesi_0NA_definitivo.csv (output di 01_DataDownload.R)
 # Output: Stampe diagnostiche complete su console R e grafici nel pannello Plots
 #         8 tabelle LaTeX in 03_outputs/tables/02_Esplorativa/
-#         7 grafici PDF vettoriali (16 cm, A4) in 03_outputs/graphics/02_Esplorativa/
+#         7 grafici PDF vettoriali in 03_outputs/graphics/02_Esplorativa/
 #         Lista regressori validati in 01_data/regressori_esplorativa.rds
 # Dipendenze opzionali: ggrepel (raccomandato per la mappa PCA Between)
 # ==============================================================================
@@ -507,7 +507,7 @@ cat(sprintf("--- Confronto VIF (escluse in Post: %s) ---\n",
 print(tabella_vif_confronto, row.names = FALSE)
 cat("\n")
 
-# Riepilogo automatico delle soglie VIF (evita errori tipo pag. 28)
+# Riepilogo automatico delle soglie VIF
 cat("--- Audit automatico soglie VIF (> 10 e 5-10) ---\n")
 cols_vif <- c("VIF_Pooled_Pre", "VIF_Within_Pre", "VIF_TW_Pre",
               "VIF_Pooled_Post", "VIF_Within_Post", "VIF_TW_Post")
@@ -541,7 +541,7 @@ saveRDS(
 )
 
 # ------------------------------------------------------------------------------
-# 6. ESPORTAZIONE TABELLE (.tex) E GRAFICI PDF VETTORIALI (A4, 16 cm)
+# 6. ESPORTAZIONE TABELLE (.tex) E GRAFICI PDF VETTORIALI
 # ------------------------------------------------------------------------------
 cat("==============================================================================\n")
 cat("5. ESPORTAZIONE TABELLE (.tex) E GRAFICI (.pdf vettoriali)\n")
@@ -592,10 +592,21 @@ salva_tabella_tex_02 <- function(df_tab, nome_file, caption, label, longtable = 
     caption   = caption,
     label     = label
   )
-  writeLines(as.character(tab_tex), file.path(dir_tab_02, nome_file))
+  lines <- unlist(strsplit(as.character(tab_tex), "\n", fixed = TRUE))
+  
+  if (longtable) {
+    idx_top <- which(trimws(lines) == "\\toprule")[1]
+    idx_mid <- which(trimws(lines) == "\\midrule")[1]
+    if (!is.na(idx_top) && !is.na(idx_mid) && idx_mid > idx_top) {
+      hdr <- lines[(idx_top + 1):(idx_mid - 1)]
+      lines <- append(lines, c("\\endfirsthead", "\\toprule", hdr, "\\midrule", "\\endhead"), after = idx_mid)
+    }
+  }
+  
+  writeLines(lines, file.path(dir_tab_02, nome_file))
 }
 
-# --- 6.1 Tabelle LaTeX (longtable = TRUE richiede \usepackage{longtable} e booktabs) ---
+# --- 6.1 Tabelle LaTeX ---
 tab_4m_export <- tabella_4_metriche %>%
   dplyr::rename(
     `Pearson W`  = Pearson_Within,
@@ -697,7 +708,7 @@ salva_tabella_tex_02(
   longtable = TRUE
 )
 
-# --- 6.2 Grafici PDF vettoriali (16 cm di larghezza per pagina A4) ---
+# --- 6.2 Grafici PDF vettoriali ---
 salva_pdf <- function(plot_obj, nome_file, width_cm = 16, height_cm = 14) {
   percorso <- file.path(dir_gfx_02, nome_file)
   if (isTRUE(capabilities("cairo"))) {
@@ -718,10 +729,39 @@ salva_pdf <- function(plot_obj, nome_file, width_cm = 16, height_cm = 14) {
   }
 }
 
+etichette_brevi <- c(
+  tfr_tot                     = "TFR totale",
+  eta_primo_figlio            = "Età primo figlio",
+  indice_dipendenza_anziani   = "Dipendenza anziani",
+  saldo_migratorio_tasso      = "Saldo migratorio",
+  densita_popolazione         = "Densità pop.",
+  gini                        = "Indice di Gini",
+  reddito_mediano_pps         = "Reddito med. (PPS)",
+  housing_overburden          = "Sovraccarico casa",
+  quota_affitto               = "Quota affitto",
+  sovraffollamento_abitativo  = "Sovraffollamento",
+  inflazione_hicp             = "Inflazione HICP",
+  inflazione_affitti          = "Inflazione affitti",
+  disocc_femm                 = "Disocc. femminile",
+  disocc_giovanile            = "Disocc. giovanile",
+  occupazione_femm_25_49      = "Occup. femm. 25-49",
+  contratti_termine_giovani   = "Contr. termine giov.",
+  gender_pay_gap              = "Gender pay gap",
+  occupati_hightech_pct       = "Occupati high-tech",
+  istruzione_terz_f           = "Istruz. terz. femm.",
+  spesa_famiglia_pil          = "Spesa fam. (% PIL)",
+  asili_nido_0_2              = "Asili nido 0-2",
+  tasso_divorzi               = "Tasso divorzi",
+  nati_fuori_matrimonio       = "Nati fuori matrim.",
+  spesa_famiglia_pps_hab      = "Spesa fam. (PPS)",
+  quota_donne_15_49           = "Donne 15-49 (%)"
+)
+
 salva_matrice_gg <- function(mat, nome_file, is_corr = TRUE, lim = c(-1, 1), legend_title = "Correlazione") {
-  n    <- nrow(mat)
-  nomi <- rownames(mat)
-  idx  <- which(upper.tri(mat, diag = FALSE), arr.ind = TRUE)
+  n        <- nrow(mat)
+  nomi_raw <- rownames(mat)
+  nomi     <- ifelse(nomi_raw %in% names(etichette_brevi), unname(etichette_brevi[nomi_raw]), nomi_raw)
+  idx      <- which(upper.tri(mat, diag = FALSE), arr.ind = TRUE)
   
   df_plot <- data.frame(
     riga    = factor(nomi[idx[, 1]], levels = rev(nomi[-n])),
@@ -731,47 +771,45 @@ salva_matrice_gg <- function(mat, nome_file, is_corr = TRUE, lim = c(-1, 1), leg
   
   # Convenzione uniforme al Cap. 2 e a corrplot: rosso = negativo, bianco = 0, blu = positivo
   if (is_corr) {
-    df_plot$testo_col <- ifelse(abs(df_plot$val) > 0.62, "white", "black")
+    df_plot$testo_col <- ifelse(abs(df_plot$val) > 0.58, "white", "black")
     scala_fill <- ggplot2::scale_fill_gradient2(
       low = "#B2182B", mid = "#F7F7F7", high = "#2166AC",
-      midpoint = 0, limits = lim, name = legend_title
+      midpoint = 0, limits = lim, name = legend_title,
+      guide = ggplot2::guide_colorbar(title.position = "top", title.hjust = 0.5)
     )
   } else {
-    soglia_scura <- lim[1] + 0.65 * (lim[2] - lim[1])
+    soglia_scura <- lim[1] + 0.60 * (lim[2] - lim[1])
     df_plot$testo_col <- ifelse(df_plot$val > soglia_scura, "white", "black")
     scala_fill <- ggplot2::scale_fill_gradientn(
       colours = c("#F7FBFF", "#6BAED6", "#08306B"),
-      limits  = lim, name = legend_title
+      limits  = lim, name = legend_title,
+      guide = ggplot2::guide_colorbar(title.position = "top", title.hjust = 0.5)
     )
   }
   
-  txt_cell <- if (n <= 23L) 1.95 else 1.72
-  txt_axis <- if (n <= 23L) 6.6  else 6.0
-  marg_r   <- max(28, round(max(nchar(nomi)) * 1.65))
-  
   p <- ggplot(df_plot, aes(x = colonna, y = riga, fill = val)) +
     geom_tile(color = "white", linewidth = 0.3) +
-    geom_text(aes(label = sprintf("%.2f", val), color = testo_col), size = txt_cell) +
+    geom_text(aes(label = sprintf("%.2f", val), color = testo_col), size = 2.45) +
     scale_color_identity() +
     scala_fill +
     scale_x_discrete(position = "top") +
     coord_cartesian(clip = "off") +
     labs(x = NULL, y = NULL) +
-    theme_minimal(base_size = 8.5) +
+    theme_minimal(base_size = 9.5) +
     theme(
       panel.grid        = element_blank(),
-      axis.text.x.top   = element_text(angle = 45, hjust = 0, vjust = 0, color = "black", size = txt_axis),
-      axis.text.y       = element_text(color = "black", size = txt_axis),
+      axis.text.x.top   = element_text(angle = 40, hjust = 0, vjust = 0, color = "black", size = 7.8),
+      axis.text.y       = element_text(color = "black", size = 7.8),
       legend.position   = "bottom",
-      legend.key.width  = grid::unit(1.8, "cm"),
-      legend.key.height = grid::unit(0.32, "cm"),
-      legend.title      = element_text(size = 8, face = "bold"),
-      legend.text       = element_text(size = 7.5),
-      plot.margin       = margin(t = 8, r = marg_r, b = 6, l = 6, unit = "pt")
+      legend.key.width  = grid::unit(3.2, "cm"),
+      legend.key.height = grid::unit(0.35, "cm"),
+      legend.title      = element_text(size = 8.5, face = "bold"),
+      legend.text       = element_text(size = 8.0),
+      plot.margin       = margin(t = 8, r = 28, b = 4, l = 6, unit = "pt")
     )
   
   print(p)
-  salva_pdf(p, nome_file, width_cm = 16, height_cm = 14.5)
+  salva_pdf(p, nome_file, width_cm = 22.5, height_cm = 13.5)
 }
 
 salva_matrice_gg(

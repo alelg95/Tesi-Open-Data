@@ -40,67 +40,67 @@ dir.create(dir_gfx_01, recursive = TRUE, showWarnings = FALSE)
 
 specs <- list(
   # --- Blocco 1: Demografia, parity, timing e struttura ---
-  list(var = "tfr_tot",                  dominio = "Demografia",     code = "demo_find",       ruolo = "target",
+  list(var = "tfr_tot",                   dominio = "Demografia",     code = "demo_find",       ruolo = "target",
        filtri = list(indic_de = "TOTFERRT")),
-  list(var = "quota_primo_figlio",       dominio = "Demografia",     code = "demo_find",       ruolo = "target_aux",
+  list(var = "quota_primo_figlio",        dominio = "Demografia",     code = "demo_find",       ruolo = "target_aux",
        filtri = list(indic_de = "LBIRTHR1PC")),
-  list(var = "quota_secondo_figlio",     dominio = "Demografia",     code = "demo_find",       ruolo = "target_aux",
+  list(var = "quota_secondo_figlio",      dominio = "Demografia",     code = "demo_find",       ruolo = "target_aux",
        filtri = list(indic_de = "LBIRTHR2PC")),
-  list(var = "eta_primo_figlio",         dominio = "Demografia",     code = "demo_find",       ruolo = "regressore",
+  list(var = "eta_primo_figlio",          dominio = "Demografia",     code = "demo_find",       ruolo = "regressore",
        filtri = list(indic_de = "AGEMOTH1")),
-  list(var = "indice_dipendenza_anziani",dominio = "Demografia",     code = "demo_pjanind",    ruolo = "regressore",
+  list(var = "indice_dipendenza_anziani", dominio = "Demografia",     code = "demo_pjanind",    ruolo = "regressore",
        filtri = list(indic_de = "OLDDEP1")),
-  list(var = "saldo_migratorio_tasso",   dominio = "Demografia",     code = "demo_gind",       ruolo = "regressore",
+  list(var = "saldo_migratorio_tasso",    dominio = "Demografia",     code = "demo_gind",       ruolo = "regressore",
        filtri = list(indic_de = "CNMIGRATRT")),
-  list(var = "densita_popolazione",      dominio = "Demografia",     code = "demo_r_d3dens",   ruolo = "regressore",
+  list(var = "densita_popolazione",       dominio = "Demografia",     code = "demo_r_d3dens",   ruolo = "regressore",
        filtri = list(unit = "PER_KM2")),
   
   # --- Blocco 2: Reddito, disuguaglianza, abitazione e prezzi ---
-  list(var = "gini",                     dominio = "Reddito",        code = "ilc_di12",        ruolo = "regressore",
+  list(var = "gini",                      dominio = "Reddito",        code = "ilc_di12",        ruolo = "regressore",
        filtri = list(age = "TOTAL", statinfo = "GINI_HND")),
-  list(var = "reddito_mediano_pps",      dominio = "Reddito",        code = "ilc_di03",        ruolo = "regressore",
+  list(var = "reddito_mediano_pps",       dominio = "Reddito",        code = "ilc_di03",        ruolo = "regressore",
        filtri = list(age = "TOTAL", sex = "T", statinfo = "MED_EI", unit = "PPS")),
-  list(var = "housing_overburden",       dominio = "Abitazione",     code = "ilc_lvho07a",     ruolo = "regressore",
+  list(var = "housing_overburden",        dominio = "Abitazione",     code = "ilc_lvho07a",     ruolo = "regressore",
        filtri = list(rskpovth = "TOTAL", sex = "T", age = "TOTAL", unit = "PC")),
-  list(var = "quota_affitto",            dominio = "Abitazione",     code = "ilc_lvho02",      ruolo = "regressore",
+  list(var = "quota_affitto",             dominio = "Abitazione",     code = "ilc_lvho02",      ruolo = "regressore",
        filtri = list(rskpovth = "TOTAL", hhcomp = "TOTAL", tenure = "RENT", unit = "PC")),
-  list(var = "sovraffollamento_abitativo",dominio = "Abitazione",    code = "ilc_lvho05a",     ruolo = "regressore",
+  list(var = "sovraffollamento_abitativo",dominio = "Abitazione",     code = "ilc_lvho05a",     ruolo = "regressore",
        filtri = list(rskpovth = "TOTAL", sex = "T", age = "TOTAL", unit = "PC")),
-  list(var = "inflazione_hicp",          dominio = "Prezzi",         code = "prc_hicp_aind",   ruolo = "regressore",
+  list(var = "inflazione_hicp",           dominio = "Prezzi",         code = "prc_hicp_aind",   ruolo = "regressore",
        filtri = list(coicop = "CP00", unit = "RCH_A_AVG")),
-  list(var = "inflazione_affitti",       dominio = "Prezzi",         code = "prc_hicp_aind",   ruolo = "regressore",
+  list(var = "inflazione_affitti",        dominio = "Prezzi",         code = "prc_hicp_aind",   ruolo = "regressore",
        filtri = list(coicop = "CP041", unit = "RCH_A_AVG")),
   
   # --- Blocco 3: Mercato del lavoro, precarieta e settori ---
-  list(var = "disocc_femm",              dominio = "Lavoro",         code = "une_rt_a",        ruolo = "regressore",
+  list(var = "disocc_femm",               dominio = "Lavoro",         code = "une_rt_a",        ruolo = "regressore",
        filtri = list(sex = "F", age = "Y25-74", unit = "PC_ACT")),
-  list(var = "disocc_giovanile",         dominio = "Lavoro",         code = "une_rt_a",        ruolo = "regressore",
+  list(var = "disocc_giovanile",          dominio = "Lavoro",         code = "une_rt_a",        ruolo = "regressore",
        filtri = list(sex = "T", age = "Y15-29", unit = "PC_ACT")),
-  list(var = "occupazione_femm_25_49",   dominio = "Lavoro",         code = "lfsa_ergan",      ruolo = "regressore",
+  list(var = "occupazione_femm_25_49",    dominio = "Lavoro",         code = "lfsa_ergan",      ruolo = "regressore",
        filtri = list(sex = "F", age = "Y25-49", citizen = "TOTAL", unit = "PC")),
-  list(var = "contratti_termine_giovani",dominio = "Lavoro",         code = "lfsa_etpgan",     ruolo = "regressore",
+  list(var = "contratti_termine_giovani", dominio = "Lavoro",         code = "lfsa_etpgan",     ruolo = "regressore",
        filtri = list(sex = "T", age = "Y15-29", citizen = "TOTAL", unit = "PC")),
-  list(var = "gender_pay_gap",           dominio = "Lavoro",         code = "earn_gr_gpgr2",   ruolo = "regressore",
+  list(var = "gender_pay_gap",            dominio = "Lavoro",         code = "earn_gr_gpgr2",   ruolo = "regressore",
        filtri = list(nace_r2 = "B-S_X_O", unit = "PC")),
-  list(var = "occupati_hightech_pct",    dominio = "Lavoro",         code = "htec_emp_nat2",   ruolo = "regressore",
+  list(var = "occupati_hightech_pct",     dominio = "Lavoro",         code = "htec_emp_nat2",   ruolo = "regressore",
        filtri = list(sex = "T", nace_r2 = "HTC", unit = "PC_EMP")),
   
   # --- Blocco 4: Capitale umano e welfare ---
-  list(var = "istruzione_terz_f",        dominio = "Capitale Umano", code = "edat_lfse_03",    ruolo = "regressore",
+  list(var = "istruzione_terz_f",         dominio = "Capitale Umano", code = "edat_lfse_03",    ruolo = "regressore",
        filtri = list(sex = "F", age = "Y25-34", isced11 = "ED5-8", unit = "PC")),
-  list(var = "spesa_famiglia_pil",       dominio = "Welfare",        code = "gov_10a_exp",     ruolo = "regressore",
+  list(var = "spesa_famiglia_pil",        dominio = "Welfare",        code = "gov_10a_exp",     ruolo = "regressore",
        filtri = list(cofog99 = "GF1004", sector = "S13", na_item = "TE", unit = "PC_GDP")),
-  list(var = "asili_nido_0_2",           dominio = "Welfare",        code = "ilc_caindformal", ruolo = "regressore",
+  list(var = "asili_nido_0_2",            dominio = "Welfare",        code = "ilc_caindformal", ruolo = "regressore",
        filtri = list(age = "Y_LT3", duration = c("H1-29", "H_GE30"), unit = "PC"), agg = "sum"),
   
   # --- Blocco 5: Candidate aggiuntive dalla letteratura ---
-  list(var = "tasso_divorzi",            dominio = "Demografia",     code = "demo_ndivind",    ruolo = "regressore",
+  list(var = "tasso_divorzi",             dominio = "Demografia",     code = "demo_ndivind",    ruolo = "regressore",
        filtri = list(indic_de = "GDIVRT")),
-  list(var = "nati_fuori_matrimonio",    dominio = "Demografia",     code = "demo_find",       ruolo = "regressore",
+  list(var = "nati_fuori_matrimonio",     dominio = "Demografia",     code = "demo_find",       ruolo = "regressore",
        filtri = list(indic_de = "NMARPCT")),
-  list(var = "spesa_famiglia_pps_hab",   dominio = "Welfare",        code = "spr_exp_ffa",     ruolo = "regressore",
+  list(var = "spesa_famiglia_pps_hab",    dominio = "Welfare",        code = "spr_exp_ffa",     ruolo = "regressore",
        filtri = list(spdep = "SPR", spscheme = "TOTAL", spdepm = "TOTAL", unit = "PPS_HAB")),
-  list(var = "deprivazione_materiale",   dominio = "Reddito",        code = "ilc_mdsd11",      ruolo = "regressore",
+  list(var = "deprivazione_materiale",    dominio = "Reddito",        code = "ilc_mdsd11",      ruolo = "regressore",
        filtri = list(age = "TOTAL", sex = "T", unit = "PC"))
 )
 
@@ -137,7 +137,7 @@ carica_o_scarica <- function(code, force = FALSE) {
 
 raw_cache <- set_names(lapply(all_codes, carica_o_scarica, force = FORCE_DOWNLOAD), all_codes)
 
-# Manifest di riproducibilita
+# Manifest di tracciabilità
 manifest <- purrr::map_dfr(all_codes, function(cd) {
   df <- raw_cache[[cd]]
   if (is.null(df)) {
@@ -701,27 +701,41 @@ if (nrow(tab_oob) > 0) {
 # 6. ESPORTAZIONE TABELLE LaTeX DINAMICHE (03_outputs/tables/01_DataDownload/)
 # ==============================================================================
 
-salva_tabella_tex <- function(df, nome_file, caption, label, longtable = FALSE) {
+# Data (o intervallo) di estrazione esportata automaticamente per LaTeX
+date_uniche <- sort(unique(na.omit(substr(manifest$data_estrazione, 1, 10))))
+date_fmt    <- format(as.Date(date_uniche), "%d/%m/%Y")
+txt_data    <- if (length(date_fmt) == 1) date_fmt else paste0(date_fmt[1], "--", tail(date_fmt, 1))
+writeLines(paste0(txt_data, "%"), file.path(dir_tab_01, "data_estrazione.tex"))
+
+salva_tabella_tex <- function(df, nome_file, caption, label, longtable = FALSE, col_spec = NULL) {
   tab_tex <- knitr::kable(
     df,
-    format = "latex",
-    booktabs = TRUE,
+    format    = "latex",
+    booktabs  = TRUE,
     longtable = longtable,
-    escape = TRUE,
-    caption = caption,
-    label = label
+    escape    = TRUE,
+    caption   = caption,
+    label     = label
   )
-  writeLines(as.character(tab_tex), file.path(dir_tab_01, nome_file))
-}
-
-estrai_data_rds <- function(cd) {
-  df <- raw_cache[[cd]]
-  ts <- if (!is.null(df)) attr(df, "extraction_timestamp") else NA_character_
-  if (is.null(ts) || is.na(ts) || !nzchar(ts)) {
-    as.character(Sys.Date())
-  } else {
-    substr(as.character(ts), 1, 10)
+  lines <- unlist(strsplit(as.character(tab_tex), "\n", fixed = TRUE))
+  
+  if (!is.null(col_spec)) {
+    idx_lt <- grep("\\\\begin\\{(longtable|tabular)\\}", lines)[1]
+    if (!is.na(idx_lt)) {
+      lines[idx_lt] <- sub("\\{[^}]+\\}$", paste0("{", col_spec, "}"), lines[idx_lt])
+    }
   }
+  
+  if (longtable) {
+    idx_top <- which(trimws(lines) == "\\toprule")[1]
+    idx_mid <- which(trimws(lines) == "\\midrule")[1]
+    if (!is.na(idx_top) && !is.na(idx_mid) && idx_mid > idx_top) {
+      hdr <- lines[(idx_top + 1):(idx_mid - 1)]
+      lines <- append(lines, c("\\endfirsthead", "\\toprule", hdr, "\\midrule", "\\endhead"), after = idx_mid)
+    }
+  }
+  
+  writeLines(lines, file.path(dir_tab_01, nome_file))
 }
 
 tab1_sdmx <- bind_rows(
@@ -729,33 +743,30 @@ tab1_sdmx <- bind_rows(
     if (!(s$var %in% names(panel_final))) return(NULL)
     filt_str <- paste(vapply(s$filtri, paste, character(1), collapse = "+"), collapse = ", ")
     data.frame(
-      Variabile = s$var,
-      Dominio = s$dominio,
-      Tabella = s$code,
-      Filtro_SDMX = filt_str,
-      Data_Estrazione = estrai_data_rds(s$code),
-      DOI = paste0("10.2908/", s$code),
+      Variabile     = s$var,
+      Dominio       = s$dominio,
+      Tabella       = s$code,
+      `Filtro SDMX` = filt_str,
+      check.names   = FALSE,
       stringsAsFactors = FALSE
     )
   }),
   if ("quota_donne_15_49" %in% names(panel_final)) {
     data.frame(
-      Variabile = "quota_donne_15_49",
-      Dominio = "Demografia",
-      Tabella = "demo_pjangroup",
-      Filtro_SDMX = "F, NR, 15-49/TOT",
-      Data_Estrazione = estrai_data_rds("demo_pjangroup"),
-      DOI = "10.2908/demo_pjangroup",
+      Variabile     = "quota_donne_15_49",
+      Dominio       = "Demografia",
+      Tabella       = "demo_pjangroup",
+      `Filtro SDMX` = "F, NR, 15-49/TOT",
+      check.names   = FALSE,
       stringsAsFactors = FALSE
     )
   },
   data.frame(
-    Variabile = c("tfr_1", "tfr_2"),
-    Dominio = c("Demografia", "Demografia"),
-    Tabella = c("Derivata", "Derivata"),
-    Filtro_SDMX = c("tfr_tot * pct_1", "tfr_tot * pct_2"),
-    Data_Estrazione = c("-", "-"),
-    DOI = c("-", "-"),
+    Variabile     = c("tfr_1", "tfr_2"),
+    Dominio       = c("Demografia", "Demografia"),
+    Tabella       = c("Derivata", "Derivata"),
+    `Filtro SDMX` = c("tfr_tot * pct_1", "tfr_tot * pct_2"),
+    check.names   = FALSE,
     stringsAsFactors = FALSE
   )
 )
@@ -776,25 +787,25 @@ na_post_all <- vapply(vars_track, function(v) {
 na_final_all <- vapply(vars_track, function(v) sum(is.na(panel_final[[v]])), integer(1))
 
 tab3_na <- data.frame(
-  Variabile = vars_track,
-  `NA grezzi` = na_grezzi_all,
+  Variabile      = vars_track,
+  `NA grezzi`    = na_grezzi_all,
   `Post-interp.` = na_post_all,
-  `NA finali` = na_final_all,
-  `Copert. (%)` = round((1 - na_final_all / nrow(panel_final)) * 100, 1),
-  check.names = FALSE,
-  row.names = NULL,
+  `NA finali`    = na_final_all,
+  `Copert. (%)`  = round((1 - na_final_all / nrow(panel_final)) * 100, 1),
+  check.names    = FALSE,
+  row.names      = NULL,
   stringsAsFactors = FALSE
 )
 
 vars_num_fin <- setdiff(names(panel_final), c("geo", "year"))
 tab4_desc <- data.frame(
   Variabile = vars_num_fin,
-  N = vapply(panel_final[vars_num_fin], function(x) sum(!is.na(x)), integer(1)),
-  Media = round(vapply(panel_final[vars_num_fin], mean, numeric(1), na.rm = TRUE), 2),
-  SD = round(vapply(panel_final[vars_num_fin], sd, numeric(1), na.rm = TRUE), 2),
-  Mediana = round(vapply(panel_final[vars_num_fin], median, numeric(1), na.rm = TRUE), 2),
-  Min = round(vapply(panel_final[vars_num_fin], min, numeric(1), na.rm = TRUE), 2),
-  Max = round(vapply(panel_final[vars_num_fin], max, numeric(1), na.rm = TRUE), 2),
+  N         = vapply(panel_final[vars_num_fin], function(x) sum(!is.na(x)), integer(1)),
+  Media     = round(vapply(panel_final[vars_num_fin], mean, numeric(1), na.rm = TRUE), 2),
+  SD        = round(vapply(panel_final[vars_num_fin], sd, numeric(1), na.rm = TRUE), 2),
+  Mediana   = round(vapply(panel_final[vars_num_fin], median, numeric(1), na.rm = TRUE), 2),
+  Min       = round(vapply(panel_final[vars_num_fin], min, numeric(1), na.rm = TRUE), 2),
+  Max       = round(vapply(panel_final[vars_num_fin], max, numeric(1), na.rm = TRUE), 2),
   row.names = NULL,
   stringsAsFactors = FALSE
 )
@@ -805,21 +816,22 @@ tab5_flags <- bind_rows(lapply(res_list, `[[`, "flags_df")) %>%
   summarise(n = n(), .groups = "drop") %>%
   group_by(variabile) %>%
   summarise(
-    `Oss.` = sum(n),
+    `Oss.`             = sum(n),
     `Distribuzione flag` = paste(flag, n, sep = "=", collapse = ", "),
-    `% con flag` = round(sum(n[flag != "none"]) / sum(n) * 100, 2),
-    .groups = "drop"
+    `% con flag`       = round(sum(n[flag != "none"]) / sum(n) * 100, 2),
+    .groups            = "drop"
   ) %>%
   rename(Variabile = variabile) %>%
   as.data.frame()
 
 salva_tabella_tex(
   tab1_sdmx, "tab_metadati_sdmx.tex",
-  "Codici tabella, filtri SDMX, data estrazione e DOI Eurostat",
-  "metadati_sdmx", longtable = TRUE
+  paste0("Codici tabella e filtri SDMX Eurostat (estrazione: ", txt_data, "; prefisso DOI permanente: 10.2908/)"),
+  "metadati_sdmx", longtable = TRUE, col_spec = "lllp{4.2cm}"
 )
 salva_tabella_tex(
-  tab2_escluse, "tab_escluse.tex",
+  tab2_escluse %>% rename(`NA grezzi` = NA_Grezzi, `% NA` = Perc_NA, `Paesi vuoti` = Paesi_Vuoti),
+  "tab_escluse.tex",
   "Variabili candidate escluse per lacune strutturali (> 15\\% NA o Paesi interamente mancanti)",
   "escluse", longtable = FALSE
 )
@@ -835,12 +847,13 @@ salva_tabella_tex(
 )
 salva_tabella_tex(
   tab5_flags, "tab_flag_qualita.tex",
-  "Flag di qualita Eurostat riassunti per osservazione Paese-anno",
-  "flag_qualita", longtable = TRUE
+  "Flag di qualità Eurostat riassunti per osservazione Paese-anno",
+  "flag_qualita", longtable = TRUE, col_spec = "lrp{5.5cm}r"
 )
 if (nrow(tab_oob) > 0) {
   salva_tabella_tex(
-    tab_oob, "tab_imputazione_oob.tex",
+    tab_oob %>% rename(`NA imputati` = NA_Imputati_RF, `MSE OOB` = MSE_OOB, `SD oss.` = SD_Oss, `NRMSE` = NRMSE_Var),
+    "tab_imputazione_oob.tex",
     "Errore out-of-bag per variabile dell'imputazione missForest (solo regressori esogeni)",
     "imputazione_oob", longtable = FALSE
   )
@@ -849,9 +862,3 @@ if (nrow(tab_oob) > 0) {
 cat("\n=== STATISTICHE DESCRITTIVE DEFINITIVE ===\n")
 print(tab4_desc, row.names = FALSE)
 cat("\n[FINE] Tabelle salvate in:", dir_tab_01, "\n")
-
-# Esporta la data (o l'intervallo di date) di estrazione per LaTeX
-date_uniche <- sort(unique(na.omit(substr(manifest$data_estrazione, 1, 10))))
-date_fmt    <- format(as.Date(date_uniche), "%d/%m/%Y")
-txt_data    <- if (length(date_fmt) == 1) date_fmt else paste0(date_fmt[1], "--", tail(date_fmt, 1))
-writeLines(paste0(txt_data, "%"), file.path(dir_tab_01, "data_estrazione.tex"))
