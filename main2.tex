@@ -11,6 +11,7 @@
 \usepackage{longtable}
 \usepackage{array}
 \usepackage{graphicx}
+\usepackage[figuresright]{rotating}
 \usepackage[export]{adjustbox}
 \usepackage{caption}
 \usepackage{enumitem}
@@ -64,7 +65,7 @@ Studiare quali variabili economiche, lavorative, abitative e di welfare siano as
 La letteratura demografica ed economica mostra che la bassa fecondità europea non è riconducibile a un'unica causa. Prima ancora di esaminare reddito, mercato del lavoro e welfare, è utile chiarire come funziona il principale indicatore adottato nei confronti internazionali e perché lo spostamento in avanti dell'età al parto ne condizioni la lettura. Su questa base si innestano le caratteristiche del mercato del lavoro, la congiuntura economica, le politiche familiari, le condizioni abitative e le differenze territoriali.
 
 \subsection*{Indicatori annuali, rinvio delle nascite ed equità di genere}
-L'indicatore più diffuso è il Tasso di Fecondità Totale (TFR), calcolato sommando i tassi specifici di fecondità per età osservati in un singolo anno di calendario. Come mostrano Bongaarts e Feeney \cite{bongaarts1998quantum}, questa misura combina due componenti distinte: il livello di fecondità che si osserverebbe in assenza di variazioni del calendario (\textit{quantum}) e la distorsione dovuta allo spostamento dell'età media al parto (\textit{tempo}). Quando le coppie rinviano la nascita dei figli, una parte dei parti slitta agli anni successivi e il TFR di periodo diminuisce in modo meccanico, anche se il numero finale di figli per generazione cambia molto meno. Applicando una procedura di correzione per ordine di nascita a Stati Uniti e Taiwan, gli autori mostrano che gran parte della fase sotto la soglia di rimpiazzo era attribuibile proprio al rinvio. Sul piano empirico questo comporta una cautela precisa: inserendo l'età media al primo figlio tra i regressori del TFR annuale, un eventuale segno negativo non misura soltanto una minore propensione ad avere figli, ma riflette in parte anche questo effetto di calendario.
+L'indicatore più diffuso è il Tasso di Fecondità Totale (TFR), calcolato sommando i tassi specifici di fecondità per età osservati in un singolo anno. Come mostrano Bongaarts e Feeney \cite{bongaarts1998quantum}, questa misura combina due componenti distinte: il livello di fecondità che si osserverebbe a parità di tempistica delle nascite (\textit{quantum}) e la distorsione dovuta allo spostamento dell'età media al parto (\textit{tempo}). Quando le coppie rinviano la nascita dei figli, una parte dei parti slitta agli anni successivi e il TFR di periodo diminuisce in modo meccanico, anche se il numero finale di figli per generazione cambia molto meno. Applicando una procedura di correzione per ordine di nascita a Stati Uniti e Taiwan, gli autori mostrano che gran parte della fase sotto la soglia di rimpiazzo era attribuibile proprio al rinvio. Sul piano empirico questo comporta una cautela precisa: inserendo l'età media al primo figlio tra i regressori del TFR annuale, un eventuale segno negativo non misura soltanto una minore propensione ad avere figli, ma riflette in parte anche questo \textit{effetto tempo}.
 
 Il rinvio delle nascite, tuttavia, non è sempre neutrale sulla fecondità finale. Kohler, Billari e Ortega \cite{kohler2002emergence} analizzano la diffusione negli anni Novanta della cosiddetta \textit{lowest-low fertility} (TFR pari o inferiore a $1{,}3$), raggiunta per prime da Italia e Spagna nel 1993 e poi da altri dodici Paesi dell'Europa meridionale, centrale e orientale. Quando l'ingresso nella genitorialità viene posticipato molto in avanti, il recupero alle età successive resta incompleto: nelle loro stime su microdati, un anno aggiuntivo di ritardo al primo figlio si associa a una riduzione della fecondità finale tra il $2{,}9\%$ e il $5{,}1\%$ in Italia e Spagna, contro valori tra l'$1{,}6\%$ e il $2{,}2\%$ in Svezia. Secondo gli autori, questo divario dipende sia da norme sociali e dinamiche imitative che rendono persistente la transizione verso una maternità tardiva, sia dal diverso grado di compatibilità tra occupazione femminile e cura dei figli.
 
@@ -89,11 +90,11 @@ Infine, la letteratura più recente affianca agli indicatori economici tradizion
 \subsection*{Segni attesi per gruppi di variabili}
 Alla luce degli studi richiamati — e con la cautela imposta dai dati nazionali aggregati, soggetti a possibili relazioni bidirezionali e al rischio di estendere indebitamente ai singoli comportamenti osservati solo nelle medie nazionali (fallacia ecologica) — per i principali blocchi di indicatori Eurostat si attendono le seguenti associazioni condizionate con il TFR:
 \begin{itemize}[label={--}, leftmargin=*]
-    \item \textbf{Calendario e stabilità familiare:} \texttt{eta\_primo\_figlio} e \texttt{tasso\_divorzi} sono attesi con segno negativo sul TFR annuale, tenendo presente per l'età al parto anche l'effetto di calendario richiamato sopra.
+    \item \textbf{Età al parto e stabilità familiare:} \texttt{eta\_primo\_figlio} e \texttt{tasso\_divorzi} sono attesi con segno negativo sul TFR annuale (tenendo presente per l'età al parto anche l'\textit{effetto tempo} richiamato sopra), mentre \texttt{nati\_fuori\_matrimonio} riflette soprattutto differenze culturali e modelli familiari eterogenei tra Paesi, senza un segno univoco a priori.
     \item \textbf{Mercato del lavoro e istruzione:} la disoccupazione femminile è attesa con segno negativo; per \texttt{occupazione\_femm\_25\_49} e \texttt{istruzione\_terz\_f} il segno nel breve periodo è invece teoricamente ambiguo, poiché un maggiore reddito può favorire la genitorialità mentre studi prolungati e impegni lavorativi tendono a spostarla in avanti.
     \item \textbf{Condizioni abitative e prezzi:} \texttt{sovraffollamento\_abitativo}, \texttt{housing\_overburden} e la crescita dei canoni o dei prezzi sono attesi con segno negativo, oppure statisticamente non distinguibili da zero una volta assorbiti gli shock comuni a tutti i Paesi.
     \item \textbf{Welfare e servizi per l'infanzia:} \texttt{spesa\_famiglia\_pil}, \texttt{spesa\_famiglia\_pps\_hab} e \texttt{asili\_nido\_0\_2} sono attesi con segno positivo, pur con cautela perché il rapporto sul PIL può risentire di causalità inversa o di variazioni del denominatore.
-    \item \textbf{Struttura demografica e disuguaglianza:} \texttt{densita\_popolazione}, \texttt{indice\_dipendenza\_anziani}, \texttt{saldo\_migratorio\_tasso} e \texttt{gini} riflettono prevalentemente differenze strutturali tra Paesi che evolvono lentamente nel tempo.
+    \item \textbf{Struttura demografica e disuguaglianza:} \texttt{densita\_popolazione}, \texttt{indice\_dipendenza\_anziani}, \texttt{quota\_donne\_15\_49}, \texttt{saldo\_migratorio\_tasso} e \texttt{gini} riflettono prevalentemente differenze strutturali tra Paesi che evolvono lentamente nel tempo.
 \end{itemize}
 
 \section*{Obiettivi, domande di ricerca e struttura della tesi}
@@ -108,7 +109,7 @@ L'analisi è guidata da due domande principali:
     \item \textbf{Capacità predittiva e validazione (Capitolo 3):} i modelli non lineari (Random Forest e Rete Neurale MLP) migliorano la previsione fuori campione del TFR rispetto ai modelli lineari (OLS e Ridge), e quanto influisce la struttura a panel sulla stima realistica dell'errore di previsione?
 \end{enumerate}
 
-L'ipotesi di lavoro è che le stime panel risultino coerenti con i segni attesi sopra indicati — con un rilievo particolare per calendario riproduttivo, occupazione e vincoli abitativi — mantenendo una lettura strettamente associativa e senza estendere le medie nazionali ai comportamenti individuali.
+L'ipotesi di lavoro è che le stime panel risultino coerenti con i segni attesi sopra indicati — con un rilievo particolare per età al parto, occupazione e vincoli abitativi — mantenendo una lettura strettamente associativa e senza estendere le medie nazionali ai comportamenti individuali.
 
 \subsection*{Articolazione del lavoro}
 La tesi è articolata in quattro capitoli e nelle conclusioni:
@@ -217,10 +218,10 @@ Dalle 21 tabelle Eurostat confluite nel panel operativo sono state costruite 29 
     \item \texttt{spesa\_famiglia\_pps\_hab} -- Spesa per prestazioni di protezione sociale destinate alla funzione famiglia e figli per abitante in PPS (\texttt{spr\_exp\_ffa}, \texttt{spdep=SPR}, \texttt{spscheme=TOTAL}, \texttt{spdepm=TOTAL}, \texttt{PPS\_HAB}).
 \end{itemize}
 
-La Tabella~\ref{tab:metadati_sdmx} riporta per ciascuna delle 29 variabili il dominio, il codice tabella Eurostat, i filtri SDMX applicati, la data di estrazione degli snapshot e il corrispondente DOI.
+La Tabella~\ref{tab:metadati_sdmx} riporta per ciascuna delle 29 variabili il dominio, il codice tabella Eurostat e i filtri SDMX applicati (indicando in didascalia la data di estrazione degli snapshot e il prefisso DOI permanente).
 
-{\scriptsize
-\setlength{\tabcolsep}{3pt}
+{\footnotesize
+\setlength{\tabcolsep}{4pt}
 \input{03_outputs/tables/01_DataDownload/tab_metadati_sdmx.tex}
 }
 
@@ -244,7 +245,7 @@ Sulle 29 variabili mantenute (Tabella~\ref{tab:tracciamento_na}), la variabile d
 
 Nei 24 regressori esogeni, i valori mancanti grezzi erano complessivamente 88 su $9{.}744$ celle ($0{,}90\%$), concentrati in sei serie: \texttt{housing\_overburden} (1 NA: Francia 2021), \texttt{eta\_primo\_figlio} (5 NA: Danimarca 2010--2011, Francia 2010--2012), \texttt{asili\_nido\_0\_2} (8 NA: Svizzera 2015--2016, Croazia 2010--2012, Italia 2020, Norvegia 2022, Polonia 2010), \texttt{gender\_pay\_gap} (12 NA: Grecia in 9 anni, Croazia 2011--2012 e 2015), \texttt{tasso\_divorzi} (31 NA, soprattutto Francia 2017--2023, Irlanda 2018--2023, Grecia 2018--2022 e Cipro 2020--2023) e \texttt{nati\_fuori\_matrimonio} (31 NA, in particolare Malta 2014--2023, Belgio 2019--2023, Cipro e Irlanda 2020--2023).
 
-Il trattamento dei 88 valori mancanti nei soli regressori esogeni è avvenuto in due stadi sequenziali:
+Il trattamento degli 88 valori mancanti nei soli regressori esogeni è avvenuto in due stadi sequenziali:
 \begin{enumerate}[leftmargin=*]
     \item \textbf{Interpolazione lineare interna (\texttt{na.approx}):} applicata separatamente dentro ciascun Paese solo su lacune interne di al più due anni consecutivi (\texttt{maxgap = 2}, \texttt{rule = 1}), senza alcuna estrapolazione agli estremi temporali. Questo passaggio colma 11 valori mancanti: 1 in \texttt{housing\_overburden}, 3 in \texttt{gender\_pay\_gap}, 4 in \texttt{asili\_nido\_0\_2} e 3 in \texttt{nati\_fuori\_matrimonio}.
     \item \textbf{Imputazione multivariata non parametrica (\texttt{missForest}):} applicata sui 77 valori mancanti residui ($0{,}79\%$ delle celle dei regressori), collocati prevalentemente agli estremi delle serie o su blocchi contigui più lunghi di due anni. Per evitare qualsiasi contaminazione dalla variabile risposta (\textit{target leakage}), la procedura utilizza come predittori esclusivamente \texttt{geo}, \texttt{year} e i 24 regressori esogeni, escludendo completamente \texttt{tfr\_tot}, le quote per ordine di nascita e i tassi derivati \texttt{tfr\_1} e \texttt{tfr\_2}.
@@ -255,6 +256,7 @@ Per valutare l'accuratezza interna dell'imputazione in modo trasparente, la Tabe
 {\footnotesize
 \input{03_outputs/tables/01_DataDownload/tab_tracciamento_na.tex}
 }
+\FloatBarrier
 
 \input{03_outputs/tables/01_DataDownload/tab_imputazione_oob.tex}
 
@@ -296,33 +298,33 @@ L'esame della Tabella~\ref{tab:correlazioni_4_metriche} e delle corrispondenti m
     \item \textbf{Segnali descrittivi di non linearità:} l'indice $\text{dCor}^*$ si distribuisce tra $0{,}099$ (\texttt{quota\_donne\_15\_49}) e $0{,}342$ (\texttt{sovraffollamento\_abitativo}). Gli scarti positivi più evidenti rispetto alla correlazione lineare (\texttt{Scarto NL}) si osservano per \texttt{tasso\_divorzi} ($+0{,}083$), \texttt{sovraffollamento\_abitativo} ($+0{,}073$), \texttt{disocc\_femm} ($+0{,}068$), \texttt{disocc\_giovanile} ($+0{,}062$), \texttt{contratti\_termine\_giovani} ($+0{,}055$) e \texttt{inflazione\_affitti} ($+0{,}053$), suggerendo potenziali relazioni non lineari o a soglia da verificare nel Capitolo 3.
 \end{itemize}
 
-\begin{figure}[htbp]
+\begin{sidewaysfigure}
     \centering
-    \includegraphics[width=\textwidth]{03_outputs/graphics/02_Esplorativa/matrice_pearson_within.pdf}
+    \includegraphics[width=\textwidth, height=0.88\textheight, keepaspectratio]{03_outputs/graphics/02_Esplorativa/matrice_pearson_within.pdf}
     \caption{Matrice di correlazione lineare di Pearson \textit{within} 1-way ($25 \times 25$, blu $=$ positivo, rosso $=$ negativo).}
     \label{fig:mat_pearson_w}
-\end{figure}
+\end{sidewaysfigure}
 
-\begin{figure}[htbp]
+\begin{sidewaysfigure}
     \centering
-    \includegraphics[width=\textwidth]{03_outputs/graphics/02_Esplorativa/matrice_pearson_between.pdf}
+    \includegraphics[width=\textwidth, height=0.88\textheight, keepaspectratio]{03_outputs/graphics/02_Esplorativa/matrice_pearson_between.pdf}
     \caption{Matrice di correlazione lineare di Pearson \textit{between} ($25 \times 25$, calcolata sulle medie nazionali $N = 29$).}
     \label{fig:mat_pearson_b}
-\end{figure}
+\end{sidewaysfigure}
 
-\begin{figure}[htbp]
+\begin{sidewaysfigure}
     \centering
-    \includegraphics[width=\textwidth]{03_outputs/graphics/02_Esplorativa/matrice_spearman_within.pdf}
+    \includegraphics[width=\textwidth, height=0.88\textheight, keepaspectratio]{03_outputs/graphics/02_Esplorativa/matrice_spearman_within.pdf}
     \caption{Matrice di correlazione sui ranghi di Spearman \textit{within} 1-way ($25 \times 25$).}
     \label{fig:mat_spearman_w}
-\end{figure}
+\end{sidewaysfigure}
 
-\begin{figure}[htbp]
+\begin{sidewaysfigure}
     \centering
-    \includegraphics[width=\textwidth]{03_outputs/graphics/02_Esplorativa/matrice_dcor_within.pdf}
+    \includegraphics[width=\textwidth, height=0.88\textheight, keepaspectratio]{03_outputs/graphics/02_Esplorativa/matrice_dcor_within.pdf}
     \caption{Matrice \textit{distance correlation} corretta per bias ($\text{dCor}^*$ \textit{within}, $25 \times 25$, uso descrittivo).}
     \label{fig:mat_dcor_w}
-\end{figure}
+\end{sidewaysfigure}
 
 \FloatBarrier
 
