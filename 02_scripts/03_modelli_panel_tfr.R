@@ -1,9 +1,11 @@
 # ==============================================================================
-# SCRIPT 3: ANALISI ECONOMETRICA PANEL (STATICA, DINAMICA E PER ORDINE DI NASCITA)
+# SCRIPT 3: ANALISI ECONOMETRICA PANEL (STATICA, DINAMICA, ORDINE DI NASCITA
+#           E ROBUSTEZZA CON PREZZI DELLE ABITAZIONI SU 28 PAESI)
 # Input:  01_data/panel_tesi_0NA_definitivo.csv (output di 01_DataDownload.R)
 #         01_data/regressori_esplorativa.rds    (output di 02_analisi_esplorativa_tfr.R)
+#         01_data/raw/prc_hpi_a.rds             (snapshot Eurostat prezzi abitazioni)
 # Output: Stampe diagnostiche complete su console R e 7 grafici nel pannello Plots
-#         9 tabelle LaTeX in 03_outputs/tables/03_Modelli_Panel/
+#         10 tabelle LaTeX in 03_outputs/tables/03_Modelli_Panel/
 #         7 grafici PDF vettoriali (16 cm, A4) in 03_outputs/graphics/03_Modelli_Panel/
 # ==============================================================================
 
@@ -24,6 +26,7 @@ suppressPackageStartupMessages({
 # --- Percorsi coerenti con Script 1 e Script 2 ---
 path_input   <- file.path("01_data", "panel_tesi_0NA_definitivo.csv")
 path_reg_in  <- file.path("01_data", "regressori_esplorativa.rds")
+path_hpi_raw <- file.path("01_data", "raw", "prc_hpi_a.rds")
 dir_tab_03   <- file.path("03_outputs", "tables", "03_Modelli_Panel")
 dir_gfx_03   <- file.path("03_outputs", "graphics", "03_Modelli_Panel")
 
@@ -376,6 +379,151 @@ cat(sprintf("\n=== CONTROLLO TEST MULTIPLI (BH su %d coeff. TWFE base e su %d co
             k_reg, length(p_all_twfe)))
 print(tabella_bh, row.names = FALSE)
 
+# ==============================================================================
+# 8C. VERIFICA DI ROBUSTEZZA: INCLUSIONE PREZZI ABITAZIONI (prc_hpi_a, 28 PAESI)
+# ==============================================================================
+
+has_hpi <- file.exists(path_hpi_raw)
+tabella_hpi_export <- NULL
+
+if (!has_hpi) {
+  warning("Snapshot non trovato: ", path_hpi_raw, ". Verifica di robustezza HPI saltata.")
+} else {
+  hpi_raw <- as.data.frame(readRDS(path_hpi_raw))
+  tcol_hpi <- intersect(c("TIME_PERIOD", "time"), names(hpi_raw))[1]
+  stopifnot(!is.na(tcol_hpi))
+  
+  if ("freq" %in% names(hpi_raw) && "A" %in% unique(hpi_raw$freq)) {
+    hpi_raw <- hpi_raw[hpi_raw$freq == "A", , drop = FALSE]
+  }
+  
+  hpi_raw$year <- as.integer(round(as.numeric(as.character(hpi_raw[[tcol_hpi]]))))
+  hpi_df <- hpi_raw %>%
+    filter(
+      geo %in% unique(df$geo),
+      year %in% unique(df$year),
+      purchase == "TOTAL",
+      unit == "RCH_A_AVG",
+      !is.na(values)
+    ) %>%
+    transmute(
+      geo             = as.character(geo),
+      year            = year,
+      prezzi_case_var = as.numeric(values)
+    )
+  
+  stopifnot(
+    nrow(hpi_df) > 0L,
+    !any(duplicated(hpi_df[, c("geo", "year")]))
+  )
+  
+  # Unione sul panel completo (preserva l'indice temporale esatto per il lag t-1)
+  df_full_hpi <- df %>%
+    left_join(hpi_df, by = c("geo", "year")) %>%
+    arrange(geo, year)
+  
+  df_hpi <- df_full_hpi %>% filter(!is.na(prezzi_case_var))
+  
+  paesi_hpi_esclusi <- setdiff(unique(df$geo), unique(df_hpi$geo))
+  cat("\n=== 8C. ROBUSTEZZA: PREZZI DELLE ABITAZIONI (prc_hpi_a, variazione annua %) ===\n")
+  cat(sprintf(
+    "Osservazioni valide HPI: %d su %d | Paesi inclusi: %d | Esclusi interamente: %s\n",
+    nrow(df_hpi), nrow(df), length(unique(df_hpi$geo)),
+    if (length(paesi_hpi_esclusi) == 0L) "nessuno" else paste(paesi_hpi_esclusi, collapse = ", ")
+  ))
+  cat(sprintf(
+    "Descrittive prezzi_case_var (N=%d): Media = %.2f | SD = %.2f | Mediana = %.2f | Min = %.2f | Max = %.2f\n",
+    nrow(df_hpi), mean(df_hpi$prezzi_case_var), sd(df_hpi$prezzi_case_var),
+    median(df_hpi$prezzi_case_var), min(df_hpi$prezzi_case_var), max(df_hpi$prezzi_case_var)
+  ))
+  
+  regressori_hpi <- c("prezzi_case_var", regressori_sel)
+  
+  # VIF Two-Way Within esatto su panel sbilanciato (residui da regressione su dummy Paese + Anno)
+  X_tw_hpi <- as.data.frame(lapply(df_hpi[, regressori_hpi], function(col) {
+    residuals(lm(col ~ factor(df_hpi$geo) + factor(df_hpi$year)))
+  }))
+  vif_hpi_tw <- round(diag(solve(cor(as.matrix(X_tw_hpi)))), 2)
+  names(vif_hpi_tw) <- regressori_hpi
+  cat(sprintf(
+    "VIF Two-Way Within (sotto-campione HPI): prezzi_case_var = %.2f | Max su tutti i %d regressori = %.2f (%s)\n",
+    vif_hpi_tw["prezzi_case_var"], length(regressori_hpi),
+    max(vif_hpi_tw), names(which.max(vif_hpi_tw))
+  ))
+  
+  pdata_hpi      <- pdata.frame(df_hpi,      index = c("geo", "year"))
+  pdata_full_hpi <- pdata.frame(df_full_hpi, index = c("geo", "year"))
+  
+  # 1) Stesso sotto-campione (28 Paesi, N = 381) SENZA prezzi_case_var (controllo cambio campione)
+  mod_hpi_base <- plm(form_panel, data = pdata_hpi, model = "within", effect = "twoways")
+  rob_hpi_base <- coeftest(mod_hpi_base, vcov = vcovHC(mod_hpi_base, method = "arellano", type = "HC1", cluster = "group"))
+  
+  # 2) Stesso sotto-campione (28 Paesi, N = 381) CON prezzi_case_var (contemporaneo t)
+  form_hpi_t <- as.formula(paste(target, "~", paste(regressori_hpi, collapse = " + ")))
+  mod_hpi_t  <- plm(form_hpi_t, data = pdata_hpi, model = "within", effect = "twoways")
+  rob_hpi_t  <- coeftest(mod_hpi_t, vcov = vcovHC(mod_hpi_t, method = "arellano", type = "HC1", cluster = "group"))
+  
+  # 3) Specificazione ritardata (t - 1) su tutti i 24 regressori (usa pdata_full_hpi per lag di calendario esatti)
+  form_hpi_lag1 <- as.formula(paste(target, "~", paste(paste0("lag(", regressori_hpi, ", 1)"), collapse = " + ")))
+  mod_hpi_lag1  <- plm(form_hpi_lag1, data = pdata_full_hpi, model = "within", effect = "twoways")
+  rob_hpi_lag1  <- coeftest(mod_hpi_lag1, vcov = vcovHC(mod_hpi_lag1, method = "arellano", type = "HC1", cluster = "group"))
+  rownames(rob_hpi_lag1) <- sub("^lag\\((.+), [0-9]+\\)$", "\\1", rownames(rob_hpi_lag1))
+  
+  n_paesi_base <- length(unique(df$geo))
+  n_paesi_hpi  <- length(unique(df_hpi$geo))
+  n_paesi_lag1 <- pdim(mod_hpi_lag1)$nT$n
+  
+  tabella_hpi <- data.frame(
+    Variabile            = regressori_hpi,
+    `TWFE Base (29 P.)`  = format_coef(rob_twfe,     regressori_hpi),
+    `28 P. senza HPI`    = format_coef(rob_hpi_base, regressori_hpi),
+    `28 P. + HPI (t)`    = format_coef(rob_hpi_t,    regressori_hpi),
+    `28 P. + HPI (t-1)`  = format_coef(rob_hpi_lag1, regressori_hpi),
+    check.names          = FALSE,
+    row.names            = NULL,
+    stringsAsFactors     = FALSE
+  )
+  
+  fit_hpi_rows <- data.frame(
+    Variabile            = c("R2 Within", "Adj. R2", "Osservazioni", "Paesi"),
+    `TWFE Base (29 P.)`  = c(sprintf("%.4f", summary(mod_twfe)$r.squared["rsq"]),
+                             sprintf("%.4f", summary(mod_twfe)$r.squared["adjrsq"]),
+                             as.character(nobs(mod_twfe)),
+                             as.character(n_paesi_base)),
+    `28 P. senza HPI`    = c(sprintf("%.4f", summary(mod_hpi_base)$r.squared["rsq"]),
+                             sprintf("%.4f", summary(mod_hpi_base)$r.squared["adjrsq"]),
+                             as.character(nobs(mod_hpi_base)),
+                             as.character(n_paesi_hpi)),
+    `28 P. + HPI (t)`    = c(sprintf("%.4f", summary(mod_hpi_t)$r.squared["rsq"]),
+                             sprintf("%.4f", summary(mod_hpi_t)$r.squared["adjrsq"]),
+                             as.character(nobs(mod_hpi_t)),
+                             as.character(n_paesi_hpi)),
+    `28 P. + HPI (t-1)`  = c(sprintf("%.4f", summary(mod_hpi_lag1)$r.squared["rsq"]),
+                             sprintf("%.4f", summary(mod_hpi_lag1)$r.squared["adjrsq"]),
+                             as.character(nobs(mod_hpi_lag1)),
+                             as.character(n_paesi_lag1)),
+    check.names          = FALSE,
+    stringsAsFactors     = FALSE
+  )
+  
+  tabella_hpi_export <- bind_rows(tabella_hpi, fit_hpi_rows)
+  
+  cat("\n--- Dettaglio prezzi_case_var (t e t-1) ---\n")
+  cat(sprintf("  Contemporaneo (t)   : b = %.4f, SE = %.4f, t = %.3f, p = %.4f\n",
+              rob_hpi_t["prezzi_case_var", "Estimate"],
+              rob_hpi_t["prezzi_case_var", "Std. Error"],
+              rob_hpi_t["prezzi_case_var", "t value"],
+              rob_hpi_t["prezzi_case_var", "Pr(>|t|)"]))
+  cat(sprintf("  Ritardato (t - 1)   : b = %.4f, SE = %.4f, t = %.3f, p = %.4f\n\n",
+              rob_hpi_lag1["prezzi_case_var", "Estimate"],
+              rob_hpi_lag1["prezzi_case_var", "Std. Error"],
+              rob_hpi_lag1["prezzi_case_var", "t value"],
+              rob_hpi_lag1["prezzi_case_var", "Pr(>|t|)"]))
+  
+  cat("--- Tabella di confronto robustezza HPI ---\n")
+  print(tabella_hpi_export, row.names = FALSE)
+}
+
 # --- GRAFICO 2: Intervalli di confidenza al 95% per ordine di nascita (tfr_1 vs tfr_2) ---
 vars_focus <- intersect(
   c("eta_primo_figlio", "sovraffollamento_abitativo", "disocc_femm",
@@ -633,7 +781,7 @@ escape_latex_vec <- function(x) {
   out
 }
 
-salva_tabella_tex_03 <- function(df_tab, nome_file, caption, label, longtable = FALSE, fit_width = FALSE) {
+salva_tabella_tex_03 <- function(df_tab, nome_file, caption, label, longtable = FALSE, fit_width = FALSE, midrule_before = NULL) {
   df_out <- as.data.frame(df_tab, stringsAsFactors = FALSE, check.names = FALSE)
   rownames(df_out) <- NULL
   for (j in seq_along(df_out)) {
@@ -654,6 +802,10 @@ salva_tabella_tex_03 <- function(df_tab, nome_file, caption, label, longtable = 
     caption   = caption,
     label     = label
   ))
+  if (!is.null(midrule_before)) {
+    pat <- paste0("(", escape_latex_vec(midrule_before), " &)")
+    tab_tex <- sub(pat, "\\\\midrule\n\\1", tab_tex)
+  }
   if (fit_width && !longtable) {
     tab_tex <- sub("\\\\begin\\{tabular\\}", "\\\\resizebox{\\\\textwidth}{!}{\\\\begin{tabular}", tab_tex)
     tab_tex <- sub("\\\\end\\{tabular\\}", "\\\\end{tabular}}", tab_tex)
@@ -789,9 +941,9 @@ salva_tabella_tex_03(
 
 tab_ord_export <- tabella_ordini %>%
   rename(
-    `TFR Totale`           = TFR_Totale,
-    `Primo Figlio`         = TFR_Primo_Figlio,
-    `Secondo Figlio`       = TFR_Secondo_Figlio,
+    `TFR Totale`            = TFR_Totale,
+    `Primo Figlio`          = TFR_Primo_Figlio,
+    `Secondo Figlio`        = TFR_Secondo_Figlio,
     `Diff. (tfr_1 - tfr_2)` = Diff_1_vs_2
   )
 
@@ -812,11 +964,11 @@ salva_tabella_tex_03(
 
 tab_bh_export <- tabella_bh %>%
   rename(
-    `Stima TWFE`       = Stima_TWFE,
-    `SE Arellano`      = SE_Arellano,
-    `p grezzo`         = p_grezzo,
-    `p BH (modello)`   = p_BH_modello,
-    `p BH (Cap. 2)`    = p_BH_capitolo
+    `Stima TWFE`     = Stima_TWFE,
+    `SE Arellano`    = SE_Arellano,
+    `p grezzo`       = p_grezzo,
+    `p BH (modello)` = p_BH_modello,
+    `p BH (Cap. 2)`  = p_BH_capitolo
   )
 
 salva_tabella_tex_03(
@@ -828,6 +980,17 @@ salva_tabella_tex_03(
   fit_width = TRUE
 )
 
+if (!is.null(tabella_hpi_export)) {
+  salva_tabella_tex_03(
+    df_tab         = tabella_hpi_export,
+    nome_file      = "tab_robustezza_hpi.tex",
+    caption        = "Verifica di robustezza su 28 Paesi (esclusa Grecia) con inclusione della variazione annua dei prezzi delle abitazioni (\\texttt{prezzi\\_case\\_var}, tabella Eurostat \\texttt{prc\\_hpi\\_a}; SE robusti Arellano)",
+    label          = "robustezza_hpi",
+    fit_width      = TRUE,
+    midrule_before = "R2 Within"
+  )
+}
+
 # --- 10.2 Grafici PDF vettoriali (16 cm di larghezza per pagina A4) ---
 
 salva_pdf_03(g1_ef_anni,  "ef_anni_twfe.pdf",                                      width_cm = 16, height_cm = 9.5)
@@ -838,8 +1001,9 @@ salva_pdf_03(g5_lag_all,  sprintf("confronto_dinamico_%d_lag.pdf", k_reg),      
 salva_pdf_03(g6_traj,     "traiettoria_dinamica_focus.pdf",                        width_cm = 16, height_cm = 14.5)
 salva_pdf_03(g7_fit,      "osservati_vs_predetti_twfe.pdf",                        width_cm = 16, height_cm = 11.5)
 
+n_tab_salvate <- if (is.null(tabella_hpi_export)) 9L else 10L
 cat("\n==============================================================================\n")
 cat("ESPORTAZIONE COMPLETATA (TABELLE .tex E GRAFICI PDF VETTORIALI 16 cm):\n")
-cat(" - 9 tabelle .tex salvate in:", normalizePath(dir_tab_03, mustWork = FALSE), "\n")
+cat(sprintf(" - %d tabelle .tex salvate in: %s\n", n_tab_salvate, normalizePath(dir_tab_03, mustWork = FALSE)))
 cat(" - 7 grafici .pdf salvati in:", normalizePath(dir_gfx_03, mustWork = FALSE), "\n")
 cat("==============================================================================\n")
