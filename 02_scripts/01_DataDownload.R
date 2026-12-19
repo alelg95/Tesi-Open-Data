@@ -849,3 +849,9 @@ if (nrow(tab_oob) > 0) {
 cat("\n=== STATISTICHE DESCRITTIVE DEFINITIVE ===\n")
 print(tab4_desc, row.names = FALSE)
 cat("\n[FINE] Tabelle salvate in:", dir_tab_01, "\n")
+
+# Esporta la data (o l'intervallo di date) di estrazione per LaTeX
+date_uniche <- sort(unique(na.omit(substr(manifest$data_estrazione, 1, 10))))
+date_fmt    <- format(as.Date(date_uniche), "%d/%m/%Y")
+txt_data    <- if (length(date_fmt) == 1) date_fmt else paste0(date_fmt[1], "--", tail(date_fmt, 1))
+writeLines(paste0(txt_data, "%"), file.path(dir_tab_01, "data_estrazione.tex"))
