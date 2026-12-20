@@ -19,6 +19,7 @@
 \usepackage[section]{placeins}
 \usepackage{flafter}
 \usepackage{hyperref}
+\usepackage{pdfpages}
 \setlength{\emergencystretch}{3em}
 
 % Profondità dell'indice: livello 0 (chapter) e livello 1 (section)
@@ -39,7 +40,9 @@
 \date{}
 
 \begin{document}
-
+\includepdf[pages=1, pagecommand={\thispagestyle{empty}}]{Frontespizio-ALG-OpenData.pdf}
+\setcounter{page}{1}
+\tableofcontents
 \maketitle
 \tableofcontents
 
