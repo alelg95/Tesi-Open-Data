@@ -41,10 +41,17 @@
 
 \begin{document}
 \includepdf[pages=1, pagecommand={\thispagestyle{empty}}]{Frontespizio-ALG-OpenData.pdf}
+\clearpage
+\thispagestyle{empty}
+
+\section*{Abstract}
+La persistente riduzione della natalità rappresenta una delle principali trasformazioni strutturali dei Paesi europei. La presente tesi utilizza esclusivamente dati aperti ufficiali Eurostat per analizzare le determinanti socio-economiche, abitative e istituzionali associate al Tasso di Fecondità Totale (TFR) su un panel bilanciato di $N = 29$ Paesi europei (UE-27, Norvegia e Svizzera) osservati dal 2010 al 2023 ($NT = 406$ osservazioni, $23$ regressori validati dopo il controllo di multicollinearità). Il lavoro integra una documentazione completa della filiera \textit{open data} (snapshot SDMX congelati, metadati, licenze di riuso e tracciamento dei \textit{flag} di qualità) con due approcci metodologici complementari. Sul piano econometrico, le stime \textit{Two-Way Fixed Effects} (TWFE) con errori standard robusti clusterizzati per Paese ($R^2_{\text{within}} = 0{,}5324$) mostrano che, dopo correzione di Benjamini-Hochberg sui test multipli, le associazioni statiche più robuste riguardano il sovraffollamento abitativo ($\hat{\beta} = -0{,}0095^{***}$), il tasso di divorzi ($-0{,}0639^{***}$) e la quota femminile in età feconda ($-0{,}0477^{***}$), mentre disoccupazione femminile, inflazione degli affitti e istruzione terziaria emergono sui ritardi temporali ($t-1$ e $t-2$) e il \textit{gender pay gap} si associa negativamente al solo primo figlio. Un risultato sostanziale è il forte calo degli effetti fissi annuali (fino a $-0{,}516$ nel 2023), a conferma che un'ampia componente comune della denatalità europea non è spiegata dai soli indicatori macroeconomici aggregati. Sul piano predittivo, il confronto su 16 combinazioni di algoritmi e insiemi di variabili evidenzia prestazioni superiori di Random Forest ($\text{RMSE}_{\text{test}} = 0{,}0872$, $R^2_{\text{test}} = 0{,}8050$) e Rete Neurale MLP a 3 strati ($R^2_{\text{test}} = 0{,}7888$) rispetto a OLS e Ridge, discutendo apertamente i limiti della divisione casuale $80/20$ su dati panel. L'intero codice, gli snapshot dei dati e una dashboard interattiva Shiny sono resi pubblicamente accessibili tramite GitHub e \texttt{shinyapps.io}.
+
+\clearpage
 \setcounter{page}{1}
 \tableofcontents
-\maketitle
-\tableofcontents
+\clearpage
+
 
 % ==============================================================================
 % CAPITOLO NON NUMERATO: INTRODUZIONE E RASSEGNA DELLA LETTERATURA
@@ -288,7 +295,7 @@ Prima della stima dei modelli panel è utile esaminare le associazioni bivariate
     \item \textbf{Pearson \textit{within} (1-way):} correlazione lineare sugli scarti dalla media nazionale ($x_{it} - \bar{x}_i$), che isola le variazioni temporali dentro ciascun Paese.
     \item \textbf{Pearson \textit{between}:} correlazione lineare tra le medie nazionali ($\bar{x}_i$, $N = 29$), che coglie le differenze di lungo periodo tra Paesi.
     \item \textbf{Spearman \textit{within}:} correlazione sui ranghi delle variabili centrate per Paese, meno sensibile a valori estremi.
-    \item \textbf{Distance correlation corretta per bias ($\text{dCor}^*$ \textit{within}):} calcolata tramite centraggio a U (Székely e Rizzo, 2014) sulle serie \textit{within} standardizzate, compresa in $[0, 1]$, per rilevare eventuali dipendenze non lineari o non monotone. Per via della dipendenza seriale e trasversale tipica dei dati panel, $\text{dCor}^*$ viene utilizzata con finalità esclusivamente descrittive (senza test di significatività formali), affiancata dallo scarto $\text{Scarto NL} = \text{dCor}^* - |\text{Pearson W}|$.
+    \item \textbf{Distance correlation corretta per bias ($\text{dCor}^*$ \textit{within}):} calcolata tramite centraggio a U di Sz{\'e}kely e Rizzo~\cite{szekely2014partial} sulle serie \textit{within} standardizzate, compresa in $[0, 1]$, per rilevare eventuali dipendenze non lineari o non monotone. Per via della dipendenza seriale e trasversale tipica dei dati panel, $\text{dCor}^*$ viene utilizzata con finalità esclusivamente descrittive (senza test di significatività formali), affiancata dallo scarto $\text{Scarto NL} = \text{dCor}^* - |\text{Pearson W}|$.
 \end{enumerate}
 
 {\footnotesize
@@ -803,7 +810,7 @@ In conclusione, il confronto di questo capitolo mostra che, all'interno del peri
 
 \section{Obiettivo della condivisione e destinatari}
 
-In un lavoro basato su dati aperti, l'analisi non si esaurisce nelle tabelle riportate nel testo: chi legge dovrebbe poter verificare come sono stati scaricati i dati, controllare le scelte di pulizia e stima ed esplorare in prima persona i risultati dei modelli. Per rispondere a questa esigenza, la tesi è accompagnata da due strumenti pubblici e complementari:
+In un lavoro basato su Open Data, l'analisi non si esaurisce nelle tabelle riportate nel testo: chi legge dovrebbe poter verificare come sono stati scaricati i dati, controllare le scelte di pulizia e stima ed esplorare in prima persona i risultati dei modelli. Per rispondere a questa esigenza, la tesi è accompagnata da due strumenti pubblici e complementari:
 \begin{itemize}[label={--}, leftmargin=*]
     \item \textbf{Repository GitHub pubblico} (\url{https://github.com/alelg95/Tesi-Open-Data}): mette a disposizione l'intera cartella di lavoro del progetto, comprensiva degli script R, dei dati estratti e trattati, delle tabelle e dei grafici esportati e del codice della dashboard. Si rivolge principalmente a chi desidera controllare il codice, replicare le stime o riutilizzare la base dati per ulteriori approfondimenti.
     \item \textbf{Dashboard web interattiva in Shiny} (\url{https://alelg.shinyapps.io/Denatalita_alg/}): traduce i modelli predittivi del Capitolo~3 in un'interfaccia navigabile da browser senza bisogno di installare R. È pensata sia per un pubblico tecnico sia per lettori non specialisti (docenti, amministratori, osservatori interessati al tema demografico) che vogliono confrontare gli algoritmi sui singoli Paesi o esplorare scenari ipotetici agendo sui diversi indicatori socio-economici.
@@ -948,6 +955,7 @@ Una lettura corretta dello studio impone di tenere presenti quattro limiti princ
 \end{itemize}
 
 \bibliographystyle{plain}
+\addcontentsline{toc}{chapter}{Bibliografia}
 \bibliography{Bibleografia}
 
 \end{document}
