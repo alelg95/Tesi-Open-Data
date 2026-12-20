@@ -793,6 +793,157 @@ I risultati della Tabella~\ref{tab:risultati_ml} non vanno letti come una misura
 
 In conclusione, il confronto di questo capitolo mostra che, all'interno del perimetro europeo osservato, modelli non lineari come Random Forest e Rete Neurale (MLP) a 3 strati approssimano molto meglio i livelli di TFR rispetto a OLS e Ridge; tuttavia, tale accuratezza riflette in larga misura la capacità di ricostruire traiettorie di Paesi già presenti nel campione di addestramento, e non può essere interpretata né come prova di relazioni causali né come garanzia di precisione su Paesi o shock futuri non osservati.
 
+% ==============================================================================
+% CAPITOLO 4: PUBBLICAZIONE DEL LAVORO E DASHBOARD INTERATTIVA
+% ==============================================================================
+\chapter{Pubblicazione del Lavoro e Dashboard Interattiva}
+
+\section{Obiettivo della condivisione e destinatari}
+
+In un lavoro basato su dati aperti, l'analisi non si esaurisce nelle tabelle riportate nel testo: chi legge dovrebbe poter verificare come sono stati scaricati i dati, controllare le scelte di pulizia e stima ed esplorare in prima persona i risultati dei modelli. Per rispondere a questa esigenza, la tesi è accompagnata da due strumenti pubblici e complementari:
+\begin{itemize}[label={--}, leftmargin=*]
+    \item \textbf{Repository GitHub pubblico} (\url{https://github.com/alelg95/Tesi-Open-Data}): mette a disposizione l'intera cartella di lavoro del progetto, comprensiva degli script R, dei dati estratti e trattati, delle tabelle e dei grafici esportati e del codice della dashboard. Si rivolge principalmente a chi desidera controllare il codice, replicare le stime o riutilizzare la base dati per ulteriori approfondimenti.
+    \item \textbf{Dashboard web interattiva in Shiny} (\url{https://alelg.shinyapps.io/Denatalita_alg/}): traduce i modelli predittivi del Capitolo~3 in un'interfaccia navigabile da browser senza bisogno di installare R. È pensata sia per un pubblico tecnico sia per lettori non specialisti (docenti, amministratori, osservatori interessati al tema demografico) che vogliono confrontare gli algoritmi sui singoli Paesi o esplorare scenari ipotetici agendo sui diversi indicatori socio-economici.
+\end{itemize}
+
+\section{Repository GitHub e struttura della filiera}
+
+Il repository pubblico rispecchia integralmente l'organizzazione locale del progetto ed è articolato in quattro blocchi principali:
+\begin{itemize}[label={--}, leftmargin=*]
+    \item \textbf{Script di analisi (cartella principale):} quattro file R numerati in ordine di esecuzione, progettati per funzionare in sequenza senza passaggi manuali intermedi:
+    \begin{enumerate}[leftmargin=*]
+        \item \texttt{01\_DataDownload.R}: interroga le tabelle Eurostat via SDMX (\texttt{keepFlags = TRUE}), congela gli snapshot grezzi in formato \texttt{.rds}, esegue i controlli di integrità, gestisce i valori mancanti sui soli regressori esogeni (\texttt{na.approx} e \texttt{missForest} senza \textit{target leakage}) e genera il dataset operativo insieme alle tabelle del Capitolo~1.
+        \item \texttt{02\_analisi\_esplorativa\_tfr.R}: calcola le correlazioni \textit{within}, \textit{between} e $\text{dCor}^*$, esegue le PCA e il controllo VIF, salva la lista dei 23 regressori validati ed esporta tabelle e figure esplorative.
+        \item \texttt{03\_modelli\_panel\_tfr.R}: stima i quattro modelli panel statici, i ritardi temporali ($t-1$ e $t-2$), l'analisi per ordine di nascita con test formale sulla differenza, la correzione di Benjamini-Hochberg e la verifica di robustezza su 28 Paesi con i prezzi delle abitazioni.
+        \item \texttt{04\_conronto\_modelli.R}: esegue la divisione \textit{train/test} ($80/20$), la standardizzazione senza \textit{leakage}, la selezione delle variabili (PLS-VIP, Lasso 1-SE e TWFE), l'addestramento della griglia $4 \times 4 = 16$ modelli, la prova di sensibilità della Rete Neurale (MLP) a 3 e 5 strati e il salvataggio del pacchetto pre-addestrato per l'applicazione web.
+    \end{enumerate}
+    \item \textbf{\texttt{01\_data/}:} contiene il panel finale pronto per le stime (\texttt{panel\_tesi\_0NA\_definitivo.csv}), l'oggetto \texttt{regressori\_esplorativa.rds} con i 23 regressori validati e la sottocartella \texttt{raw/} con gli snapshot originali Eurostat estratti il 17/12/2026 e il relativo file di riepilogo \texttt{manifest\_estrazione.csv}. La presenza degli snapshot congelati consente di replicare esattamente i numeri della tesi anche a fronte di future revisioni retroattive delle banche dati Eurostat.
+    \item \textbf{\texttt{03\_outputs/}:} raccoglie tutte le tabelle LaTeX/CSV (\texttt{tables/}) e i grafici vettoriali PDF (\texttt{graphics/}) generati automaticamente dagli script e inclusi direttamente nel sorgente della tesi, evitando trascrizioni manuali dei risultati.
+    \item \textbf{\texttt{04\_shiny\_app/}:} contiene il sorgente \texttt{app.R} e il file binario \texttt{modelli\_shiny\_tesi.rds} necessario al funzionamento dell'applicazione.
+\end{itemize}
+
+\section{Architettura della dashboard: tecnologie, dati e modelli}
+
+L'applicazione web è realizzata in ambiente R con il framework \texttt{shiny} (struttura a schede \texttt{navbarPage} e foglio di stile CSS personalizzato) e si appoggia a un insieme ridotto di pacchetti: \texttt{dplyr} per la manipolazione dei dati, \texttt{ggplot2} per i grafici reattivi, \texttt{ranger} per le previsioni del Random Forest e \texttt{glmnet} per la Ridge Regression.
+
+Per rendere l'applicazione rapida all'avvio e leggera sul server remoto, i modelli non vengono riaddestrati online. All'apertura, \texttt{app.R} carica il pacchetto pre-calcolato \texttt{modelli\_shiny\_tesi.rds} generato dallo Script~4, che racchiude:
+\begin{itemize}[label={--}, leftmargin=*]
+    \item il panel completo di 406 osservazioni ($29$ Paesi, $2010$--$2023$) con l'indicazione di appartenenza al \textit{training set} ($n = 324$) o al \textit{test set} ($n = 82$);
+    \item i 23 regressori validati, le medie e le deviazioni standard di standardizzazione stimate sul \textit{training set} e la composizione dei quattro sottoinsiemi di variabili;
+    \item tutti i 16 modelli addestrati nella griglia $4 \times 4$ del Capitolo~3, insieme alla tabella delle metriche di errore e alla tabella di sensibilità della Rete Neurale (MLP) tra 3 e 5 strati.
+\end{itemize}
+
+Un accorgimento tecnico utile per la pubblicazione riguarda proprio la Rete Neurale (MLP): invece di richiedere il pacchetto \texttt{torch} sul server web (pesante in termini di dipendenze e memoria), lo Script~4 esporta le matrici dei pesi e dei bias dei tre strati nascosti ($32$--$16$--$8$ unità) e i parametri di riscalatura. La funzione interna \texttt{predici\_tfr()} calcola quindi le previsioni della rete neurale in puro R tramite moltiplicazioni matriciali e attivazione \texttt{tanh}, garantendo risultati identici a quelli del Capitolo~3 con tempi di risposta istantanei.
+
+In apertura l'applicazione seleziona come configurazione predefinita il \textbf{Random Forest sul set completo a 23 variabili}, cioè il modello con l'errore più basso sul \textit{test set} ($\text{RMSE}_{\text{test}} = 0{,}0872$, $R^2_{\text{test}} = 0{,}8050$), ma l'utente può passare in qualsiasi momento a qualunque altra combinazione tra i 4 algoritmi (OLS, Ridge, Random Forest, Rete Neurale MLP) e i 4 set di variabili (Tutte 23 var., PLS-VIP $> 1$, Lasso 1-SE, Econometria TWFE).
+
+\section{Funzionalità principali e guida alla lettura}
+
+La dashboard è organizzata in due schede accessibili dalla barra di navigazione superiore.
+
+\subsection{Scheda 1: Simulatore What-If}
+
+La prima scheda permette di esplorare come varia il TFR predetto dal modello al modificarsi degli indicatori socio-economici di un Paese in un dato anno. La barra laterale sinistra include i selettori di Paese, anno, set di variabili e algoritmo, un pulsante per ripristinare i valori reali osservati e un pannello scorrevole che genera dinamicamente i cursori (\textit{slider}) per \textbf{tutti e soli} i regressori appartenenti al set scelto. I cursori sono raggruppati in quattro aree tematiche (\textit{Demografia}, \textit{Abitazione \& Prezzi}, \textit{Mercato del Lavoro \& Capitale Umano}, \textit{Reddito \& Welfare}) e variano entro il minimo e il massimo realmente osservati nel panel europeo.
+
+L'area principale visualizza quattro riquadri riassuntivi (\textit{TFR Osservato}, \textit{Baseline Modello}, \textit{Scenario What-If} e \textit{Variazione Simulata}, sia in figli per donna sia in percentuale rispetto alla baseline), un grafico a barre di confronto diretto (Figura~\ref{fig:shiny_whatif_kpi}) e una graduatoria orizzontale dei 29 Paesi europei nell'anno scelto (Figura~\ref{fig:shiny_whatif_eu}), che evidenzia in terracotta il livello reale del Paese selezionato e in ottanio la posizione raggiunta nello scenario simulato.
+
+\begin{sidewaysfigure}
+    \centering
+    \includegraphics[width=\textwidth, height=0.88\textheight, keepaspectratio]{03_outputs/graphics/05_WebApp/shiny_whatif_kpi}
+    \caption{Scheda 1 della dashboard (\textit{Simulatore What-If}, parte superiore): esempio sull'Italia nel 2019 con set completo a 23 regressori e Random Forest. Agendo sui cursori demografici, il TFR predetto passa da una baseline di $1{,}285$ a uno scenario di $1{,}320$ ($+0{,}035$, pari a $+2{,}7\%$), a fronte di un TFR reale osservato di $1{,}270$.}
+    \label{fig:shiny_whatif_kpi}
+\end{sidewaysfigure}
+
+\begin{sidewaysfigure}
+    \centering
+    \includegraphics[width=\textwidth, height=0.88\textheight, keepaspectratio]{03_outputs/graphics/05_WebApp/shiny_whatif_eu}
+    \caption{Scheda 1 della dashboard (\textit{Simulatore What-If}, parte inferiore): posizionamento dell'Italia nel confronto europeo del 2019 tra livello reale osservato (terracotta, $1{,}27$) e scenario simulato (ottanio, $1{,}32$).}
+    \label{fig:shiny_whatif_eu}
+\end{sidewaysfigure}
+
+\paragraph{Come leggere correttamente il simulatore what-if.}
+In cima alla schermata è inserito un avviso visibile che richiama il corretto perimetro interpretativo dello strumento. I modelli caricati nella dashboard sono modelli predittivi stimati su dati osservazionali aggregati per Paese: essi catturano \textbf{associazioni statistiche} presenti nel campione 2010--2023 e \textbf{non effetti causali} di singole politiche pubbliche. Di conseguenza, una simulazione non indica di quanto aumenterebbe realmente la natalità in seguito a una riforma, ma risponde a una domanda più circoscritta: quale TFR associa il modello a un profilo nazionale con quei nuovi valori degli indicatori.
+
+A questa cautela di fondo se ne aggiungono due di natura pratica:
+\begin{itemize}[label={--}, leftmargin=*]
+    \item \textbf{Combinazioni fuori profilo:} poiché i 23 indicatori sono tra loro correlati nel mondo reale, spostare molti cursori in modo indipendente e lontano dai valori storici del Paese può generare combinazioni artificiali (non presenti nei dati di addestramento) su cui le previsioni perdono affidabilità.
+    \item \textbf{Comportamento dei modelli ad alberi:} nel Random Forest le previsioni procedono per soglie e medie locali. Piccoli spostamenti di un singolo cursore possono quindi lasciare invariata la previsione se non superano una soglia di suddivisione degli alberi, mentre spostamenti ampi possono produrre salti perché il profilo modificato si avvicina a quello di un altro Paese europeo presente nel \textit{training set}.
+\end{itemize}
+
+\subsection{Scheda 2: Benchmark Modelli \& Feature Selection}
+
+La seconda scheda funge da ambiente di verifica interattivo dei risultati del Capitolo~3 (Figura~\ref{fig:shiny_benchmark}). Dalla barra laterale l'utente sceglie il criterio di selezione delle variabili, l'algoritmo, il campione da rappresentare — solo \textit{test set} fuori campione ($n = 82$) oppure intero panel ($NT = 406$) — e il Paese di riferimento per la serie storica, visualizzando in basso l'elenco esatto delle variabili attive.
+
+Il pannello principale mostra le metriche \texttt{RMSE Test} e \texttt{R\textsuperscript{2} Test} della combinazione scelta e cinque elementi visivi e tabellari:
+\begin{enumerate}[leftmargin=*]
+    \item il confronto tra TFR medio osservato e predetto per ciascuno dei 29 Paesi;
+    \item il grafico a barre orizzontali dell'$\text{RMSE}_{\text{test}}$ dei quattro algoritmi a parità di set di variabili, con evidenziazione del modello attivo;
+    \item la traiettoria temporale 2010--2023 del Paese scelto, dove i cerchi indicano le osservazioni nel \textit{training set} e i triangoli quelle nel \textit{test set} fuori campione (nell'esempio dell'Italia in Figura~\ref{fig:shiny_benchmark} si nota con chiarezza anche il maggiore scarto delle previsioni negli anni 2020--2023, coerente con lo shock comune discusso nei Capitoli~2 e~3);
+    \item la tabella completa delle 16 combinazioni ordinata per $\text{RMSE}_{\text{test}}$ crescente;
+    \item la tabella di sensibilità della Rete Neurale (MLP) tra 3 e 5 strati nascosti sul set completo a 23 regressori.
+\end{enumerate}
+
+\begin{sidewaysfigure}
+    \centering
+    \includegraphics[width=\textwidth, height=0.88\textheight, keepaspectratio]{03_outputs/graphics/05_WebApp/shiny_benchmark}
+    \caption{Scheda 2 della dashboard (\textit{Benchmark Modelli \& Feature Selection}): valutazione del Random Forest sul set completo a 23 regressori nel \textit{test set} ($\text{RMSE}_{\text{test}} = 0{,}0872$, $R^2_{\text{test}} = 0{,}8050$), con confronto medio per Paese, graduatoria RMSE tra algoritmi e serie storica 2010--2023 per l'Italia (triangoli $=$ osservazioni nel \textit{test set}).}
+    \label{fig:shiny_benchmark}
+\end{sidewaysfigure}
+
+\FloatBarrier
+
+\section{Pubblicazione su \texttt{shinyapps.io} e aggiornamento dei dati}
+
+L'applicazione è distribuita tramite la piattaforma cloud \texttt{shinyapps.io} (Posit), che ospita il file \texttt{app.R} insieme al bundle \texttt{modelli\_shiny\_tesi.rds} e la rende accessibile direttamente da browser all'indirizzo \url{https://alelg.shinyapps.io/Denatalita_alg/}.
+
+La scelta di disaccoppiare la fase di acquisizione e addestramento dalla fase di visualizzazione definisce anche la modalità di aggiornamento della dashboard: l'app non interroga Eurostat in tempo reale, evitando rallentamenti, errori di connessione o modifiche silenziose dovute a revisioni delle tabelle ufficiali. Per la stessa ragione di replicabilità, \texttt{01\_DataDownload.R} carica in locale gli snapshot già salvati in \texttt{01\_data/raw/} qualora presenti. Per estendere lo strumento a nuove annualità (ad esempio includendo il 2024 una volta consolidate le serie sociali e di finanza pubblica) occorre quindi aggiornare l'intervallo temporale in \texttt{01\_DataDownload.R}, forzare una nuova estrazione da Eurostat (sostituendo gli snapshot locali), verificare i controlli di completezza, rieseguire in sequenza gli script fino a generare un nuovo file \texttt{modelli\_shiny\_tesi.rds} e ripubblicare la cartella \texttt{04\_shiny\_app/} su \texttt{shinyapps.io}. Restano i limiti operativi propri dell'hosting gratuito (brevi tempi di riattivazione all'avvio dopo periodi di inattività e tetti mensili di ore attive), che non incidono tuttavia sulla riproducibilità locale dell'applicazione dal repository GitHub.
+
+% ==============================================================================
+% CAPITOLO NON NUMERATO: CONCLUSIONI
+% ==============================================================================
+\chapter*{Conclusioni}
+\addcontentsline{toc}{chapter}{Conclusioni}
+\markboth{Conclusioni}{}
+
+\section*{Sintesi dei risultati rispetto alle domande di ricerca}
+\addcontentsline{toc}{section}{Sintesi dei risultati rispetto alle domande di ricerca}
+
+Questa tesi ha analizzato le determinanti socio-economiche, abitative e istituzionali associate all'andamento della fecondità in Europa a partire da un panel bilanciato di dati aperti ufficiali Eurostat relativo a $N = 29$ Paesi osservati dal 2010 al 2023 ($NT = 406$ osservazioni, $23$ regressori validati dopo il controllo VIF). L'integrazione tra econometria panel, modelli predittivi di Machine Learning e strumenti di condivisione aperta (repository GitHub e dashboard interattiva Shiny) consente di rispondere in modo articolato alle due domande di ricerca poste nell'Introduzione.
+
+\paragraph{Risposta a RQ1 (associazioni longitudinali, Capitolo~2).}
+I test di specificazione hanno confermato l'inadeguatezza del modello Pooled OLS e la necessità di controllare congiuntamente gli effetti fissi di Paese e di anno tramite lo stimatore \textit{Two-Way Fixed Effects} (TWFE) con errori standard robusti clusterizzati per Paese secondo Arellano. Nel complesso, i 23 indicatori spiegano il $53{,}24\%$ della varianza residua interna ai Paesi ($R^2_{\text{within}} = 0{,}5324$, $R^2$ corretto $= 0{,}4446$), ma il quadro che emerge è più selettivo rispetto alle ipotesi iniziali:
+\begin{itemize}[label={--}, leftmargin=*]
+    \item \textbf{Il nucleo più robusto nel modello statico:} controllando anche per il rischio di falsi positivi sui 115 test delle cinque specificazioni TWFE principali (correzione di Benjamini-Hochberg), soltanto tre variabili restano significative sotto la soglia del $5\%$: il sovraffollamento abitativo (\texttt{sovraffollamento\_abitativo}, $\hat{\beta} = -0{,}0095^{***}$), il tasso di divorzi (\texttt{tasso\_divorzi}, $\hat{\beta} = -0{,}0639^{***}$) e la quota di popolazione femminile tra 15 e 49 anni (\texttt{quota\_donne\_15\_49}, $\hat{\beta} = -0{,}0477^{***}$, indicatore compositivo da leggere come segnale demografico concomitante e non come nesso causale). L'età media al primo parto (\texttt{eta\_primo\_figlio}, $\hat{\beta} = -0{,}0858^{**}$) mantiene il segno negativo atteso — in parte riconducibile all'\textit{effetto tempo} richiamato da Bongaarts e Feeney \cite{bongaarts1998quantum} — ma non supera la correzione per test multipli.
+    \item \textbf{Il peso della componente comune non spiegata:} uno dei risultati sostanziali più rilevanti della tesi riguarda gli effetti fissi di anno ($\hat{\lambda}_t$), che scendono quasi ininterrottamente dal 2010 fino a $-0{,}516$ figli per donna nel 2023 (con il solo breve rimbalzo del 2021 a $-0{,}349$ dopo la flessione del 2020 a $-0{,}373$). Una quota ampia del calo comune della fecondità europea non è quindi catturata dai 23 indicatori socio-economici aggregati inclusi nel modello, lasciando spazio a fattori condivisi non osservati nelle serie disponibili, quali trasformazioni culturali, percezioni di incertezza e aspettative sul futuro.
+    \item \textbf{Ritardi temporali, ordine di nascita e prezzi delle abitazioni:} l'introduzione dei ritardi ($t-1$ e $t-2$) fa emergere associazioni coerenti con i tempi fisiologici tra congiuntura economica e nascite: la disoccupazione femminile diventa negativa e significativa all'$1\%$ ($\hat{\beta}_{t-1} = -0{,}0162^{***}$, $\hat{\beta}_{t-2} = -0{,}0198^{***}$), l'inflazione dei canoni di locazione si rafforza al $5\%$ ($-0{,}0042^{**}$ e $-0{,}0045^{**}$) e l'istruzione terziaria femminile assume un'associazione positiva ($+0{,}0069^{**}$ e $+0{,}0077^{***}$), mentre il sovraffollamento resta stabilmente negativo su tutti gli orizzonti. Al contrario, la spesa pubblica familiare in rapporto al PIL (\texttt{spesa\_famiglia\_pil}) e la copertura degli asili nido non mostrano associazioni statisticamente significative in nessuna specificazione TWFE. La scomposizione per ordine di nascita sulle $400$ osservazioni non imputate, affiancata dal test formale di uguaglianza dei coefficienti, conferma che solo alcune differenze tra primo e secondo figlio sono statisticamente fondate — in particolare l'associazione negativa del divario retributivo di genere sul primo figlio (\texttt{gender\_pay\_gap}, $-0{,}0049^{**}$ contro $-0{,}0011$, differenza $-0{,}0038^{***}$) — mentre per variabili come \texttt{eta\_primo\_figlio} e \texttt{inflazione\_affitti} non emerge evidenza formale di un legame diverso tra i due ordini. Infine, la verifica di robustezza su 28 Paesi (esclusa la Grecia, $N = 381$) mostra che la variazione dei prezzi delle abitazioni (\texttt{prezzi\_case\_var}) non presenta associazioni significative a livello aggregato ($\hat{\beta}_t = +0{,}0024$, $\hat{\beta}_{t-1} = +0{,}0021$) e lascia invariati i risultati principali, in linea con l'ipotesi di effetti di segno opposto tra affittuari/nuovi acquirenti e proprietari già consolidati \cite{van2025rising}.
+\end{itemize}
+
+\paragraph{Risposta a RQ2 (capacità predittiva e validazione, Capitoli~3 e~4).}
+Rimuovendo gli identificativi di Paese e di anno su una suddivisione casuale $80/20$ ($n_{\text{train}} = 324$, $n_{\text{test}} = 82$), i modelli non lineari superano nettamente quelli lineari su tutti e quattro i sottoinsiemi di variabili: sul set completo a 23 regressori il Random Forest ottiene il miglior risultato ($\text{RMSE}_{\text{test}} = 0{,}0872$, $\text{MAE}_{\text{test}} = 0{,}0613$, $R^2_{\text{test}} = 0{,}8050$), seguito da vicino dalla Rete Neurale (MLP) a 3 strati ($\text{RMSE}_{\text{test}} = 0{,}0908$, $R^2_{\text{test}} = 0{,}7888$), mentre OLS ($\text{RMSE}_{\text{test}} = 0{,}1308$, $R^2_{\text{test}} = 0{,}5610$) e Ridge ($\text{RMSE}_{\text{test}} = 0{,}1349$, $R^2_{\text{test}} = 0{,}5332$) restano distanti. Il test di sensibilità sulla Rete Neurale mostra inoltre che passare da 3 a 5 strati nascosti (triplicando i parametri da $1{.}441$ a $4{.}321$) peggiora l'errore fuori campione ($\text{RMSE}_{\text{test}} = 0{,}1027$, $R^2_{\text{test}} = 0{,}7295$), confermando la maggiore stabilità di architetture compatte e modelli ad alberi su campioni tabellari di dimensioni contenute.
+
+Tuttavia, l'analisi dell'importanza per permutazione nel Random Forest — guidata da indicatori strutturali che distinguono stabilmente i diversi Paesi europei, come \texttt{nati\_fuori\_matrimonio}, \texttt{spesa\_famiglia\_pil}, \texttt{quota\_affitto} e \texttt{densita\_popolazione} — mette in guardia da letture troppo ottimistiche: in una divisione casuale di un panel, quasi ogni osservazione del \textit{test set} condivide il Paese con anni adiacenti presenti nel \textit{training set}, portando a sovrastimare la reale capacità di generalizzazione su nuovi contesti o su anni futuri. I risultati predittivi e gli strumenti di simulazione \textit{what-if} sono stati infine resi liberamente ispezionabili attraverso il repository GitHub pubblico e la dashboard Shiny su \texttt{shinyapps.io}, accompagnati da avvertenze esplicite sul loro carattere associativo.
+
+\section*{Indicazioni per le politiche pubbliche: ipotesi da verificare}
+\addcontentsline{toc}{section}{Indicazioni per le politiche pubbliche: ipotesi da verificare}
+
+Poiché le stime di questa tesi si basano su dati osservazionali aggregati per Paese e colgono associazioni statistiche piuttosto che effetti causali, i risultati non consentono di formulare prescrizioni di policy dirette. Essi suggeriscono però tre ipotesi di lavoro coerenti con l'evidenza raccolta, da sottoporre a verifica mediante disegni causali e microdati individuali:
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Centralità delle condizioni abitative:} la stabilità dell'associazione negativa del sovraffollamento abitativo in tutte le specificazioni — statica, ritardata, per ordine di nascita e dopo correzione per test multipli — insieme al segnale negativo dell'inflazione degli affitti sui ritardi $t-1$ e $t-2$, è coerente con l'ipotesi che l'adeguatezza degli spazi e l'accessibilità dell'alloggio rappresentino un nodo rilevante per la fecondità, meritevole di valutazioni mirate su famiglie in affitto e giovani coppie.
+    \item \textbf{Stabilità del mercato del lavoro femminile e disparità retributive:} il rafforzamento dell'associazione negativa della disoccupazione femminile a uno e due anni di distanza e il legame negativo del \textit{gender pay gap} sul solo primo figlio (confermato dal test formale sulla differenza) sono compatibili con l'ipotesi che continuità occupazionale ed equità salariale all'ingresso nel mercato del lavoro accompagnino in modo favorevole la formazione della famiglia, soprattutto nelle economie caratterizzate da mercati del lavoro più segmentati.
+    \item \textbf{Limiti degli indicatori aggregati di spesa pubblica e fattori non monetari:} l'assenza di un'associazione significativa di \texttt{spesa\_famiglia\_pil} e \texttt{asili\_nido\_0\_2} nel modello TWFE non dimostra l'inefficacia delle politiche familiari — data anche l'eterogeneità degli strumenti aggregati sotto la stessa voce di bilancio e il rischio di relazioni bidirezionali — ma, letta insieme alla forte discesa degli effetti fissi temporali ($-0{,}516$ nel 2023), suggerisce che i soli trasferimenti misurati a livello macro potrebbero non bastare a invertire una tendenza europea legata anche ad aspettative, stabilità delle unioni e condizioni strutturali di lungo periodo.
+\end{enumerate}
+
+\section*{Limiti metodologici e sviluppi futuri}
+\addcontentsline{toc}{section}{Limiti metodologici e sviluppi futuri}
+
+Una lettura corretta dello studio impone di tenere presenti quattro limiti principali, che indicano altrettante linee di sviluppo futuro:
+\begin{itemize}[label={--}, leftmargin=*]
+    \item \textbf{Fallacia ecologica e aggregazione territoriale:} lavorare su medie nazionali ($N = 29$) espone al rischio di fallacia ecologica — attribuire ai comportamenti dei singoli individui relazioni osservate solo tra aggregati nazionali — e maschera le forti differenze interne tra aree metropolitane, cinture periurbane e aree interne. L'esito nullo dei prezzi delle abitazioni sul sotto-campione a 28 Paesi esemplifica bene come effetti opposti tra sottogruppi sociali possano compensarsi nelle medie nazionali. Uno sviluppo naturale consiste nell'estendere l'analisi a serie sub-nazionali armonizzate (NUTS-2/NUTS-3) o a microdati longitudinali (indagine EU-SILC e registri anagrafici).
+    \item \textbf{Identificazione causale:} l'uso degli effetti fissi bidirezionali e dei regressori ritardati ($t-1$ e $t-2$) riduce il peso delle variabili omesse costanti nel tempo, degli shock comuni europei e della simultaneità contemporanea, ma non elimina endogeneità, causalità inversa o distorsioni dovute all'\textit{effetto tempo} sul TFR annuale. Solo disegni quasi-sperimentali o variabili strumentali su riforme specifiche potrebbero isolare nessi causali in senso stretto.
+    \item \textbf{Qualità delle serie Eurostat e copertura dei dati:} la tracciatura dei metadati SDMX del Capitolo~1 ha mostrato che il $6{,}67\%$ delle celle rilevate reca almeno un \textit{flag} di qualità, con incidenze elevate di rotture di serie (\texttt{b}) negli indicatori delle forze di lavoro (fino al $21{,}43\%$ in \texttt{istruzione\_terz\_f}) e dati provvisori (\texttt{p}) in \texttt{gender\_pay\_gap} e nelle serie di finanza pubblica. Inoltre, sebbene le variabili risposta per ordine di nascita non siano state imputate e \texttt{missForest} sia stato applicato senza \textit{target leakage} solo allo $0{,}79\%$ delle celle dei regressori (NRMSE OOB medio $0{,}3048$), restano ricostruzioni su blocchi terminali estesi (come \texttt{nati\_fuori\_matrimonio} per Malta e \texttt{tasso\_divorzi} per la Francia) e l'esclusione dal panel principale di serie incomplete come \texttt{deprivazione\_materiale}.
+    \item \textbf{Limiti della validazione predittiva su dati panel:} come discusso nella Sezione~3.5, la divisione casuale $80/20$ delle osservazioni Paese-anno lascia nel \textit{training set} anni contigui degli stessi Paesi presenti nel \textit{test set}, sovrastimando le metriche fuori campione (e l'errore OOB) del Random Forest. A ciò si aggiungono la maggiore difficoltà dei modelli nel cogliere gli shock esogeni del periodo pandemico e inflazionistico (2020--2023) e le due operazioni preliminari svolte sull'intero panel (imputazione \texttt{missForest} e screening VIF). I prossimi sviluppi dovrebbero quindi introdurre protocolli di convalida per gruppi — escludendo interi Paesi a rotazione (\textit{group cross-validation}) — e schemi di validazione temporale (addestramento pre-2020 e verifica su 2020--2023), integrare le nuove annualità Eurostat a partire dal 2024 consolidato e affiancare strumenti di interpretabilità locale (come i valori SHAP) una volta ampliata la base campionaria.
+\end{itemize}
+
 \bibliographystyle{plain}
 \bibliography{Bibleografia}
 
